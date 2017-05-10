@@ -135,6 +135,8 @@ import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.codeaurora.ims.QtiCallConstants;
+
 /**
  * {@hide}
  */
@@ -1363,7 +1365,8 @@ public class GsmCdmaPhone extends Phone {
                 && mImsPhone != null
                 && (mImsPhone.isVoiceOverCellularImsEnabled() || mImsPhone.isWifiCallingEnabled()
                 || (mImsPhone.isVideoEnabled() && VideoProfile.isVideo(dialArgs.videoState)))
-                && (mImsPhone.getServiceState().getState() == ServiceState.STATE_IN_SERVICE);
+                && (mImsPhone.getServiceState().getState() == ServiceState.STATE_IN_SERVICE)
+                && !shallDialOnCircuitSwitch(dialArgs.intentExtras);
     }
 
     public boolean useImsForEmergency() {
@@ -1399,6 +1402,12 @@ public class GsmCdmaPhone extends Phone {
                 CallStateException.ERROR_OUT_OF_SERVICE,
                 "cannot dial conference call in out of service");
         }
+    }
+
+    /* Validate the given extras if the call is for CS domain or not */
+    protected boolean shallDialOnCircuitSwitch(Bundle extras) {
+        return (extras != null && extras.getInt(QtiImsUtils.EXTRA_CALL_DOMAIN,
+                QtiImsUtils.DOMAIN_AUTOMATIC) == QtiImsUtils.DOMAIN_CS);
     }
 
     @Override
