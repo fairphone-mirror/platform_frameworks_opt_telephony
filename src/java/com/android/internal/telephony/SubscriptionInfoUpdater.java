@@ -81,6 +81,7 @@ public class SubscriptionInfoUpdater extends Handler {
     private static final boolean DBG = true;
 
     private static final int EVENT_INVALID = -1;
+    protected static final int EVENT_SIM_LOCKED_QUERY_ICCID_DONE = 1;
     private static final int EVENT_GET_NETWORK_SELECTION_MODE_DONE = 2;
     private static final int EVENT_SIM_LOADED = 3;
     private static final int EVENT_SIM_ABSENT = 4;
@@ -312,7 +313,7 @@ public class SubscriptionInfoUpdater extends Handler {
                 break;
 
             case EVENT_SIM_ABSENT:
-                handleSimAbsent(msg.arg1);
+                handleSimAbsentOrError(msg.arg1, IccCardConstants.INTENT_VALUE_ICC_ABSENT);
                 break;
 
             case EVENT_INACTIVE_SLOT_ICC_STATE_CHANGED:
@@ -332,7 +333,7 @@ public class SubscriptionInfoUpdater extends Handler {
                 break;
 
             case EVENT_SIM_IO_ERROR:
-                handleSimError(msg.arg1);
+                handleSimAbsentOrError(msg.arg1, IccCardConstants.INTENT_VALUE_ICC_CARD_IO_ERROR);
                 break;
 
             case EVENT_SIM_RESTRICTED:
@@ -882,13 +883,13 @@ public class SubscriptionInfoUpdater extends Handler {
         updateSubscriptionInfoByIccId(phoneId, true /* updateEmbeddedSubs */);
     }
 
-    protected void handleSimAbsent(int phoneId) {
+    protected void handleSimAbsentOrError(int phoneId, String simState) {
         if (!SubscriptionManager.isValidPhoneId(phoneId)) {
             logd("handleSimAbsent on invalid phoneId");
             return;
         }
         if (sIccId[phoneId] != null && !sIccId[phoneId].equals(ICCID_STRING_FOR_NO_SIM)) {
-            logd("SIM" + (phoneId + 1) + " hot plug out");
+            logd("SIM" + (phoneId + 1) + " hot plug out or error.");
         }
         cleanSubscriptionInPhone(phoneId, true);
 
@@ -896,7 +897,7 @@ public class SubscriptionInfoUpdater extends Handler {
         broadcastSimCardStateChanged(phoneId, TelephonyManager.SIM_STATE_ABSENT);
         broadcastSimApplicationStateChanged(phoneId, TelephonyManager.SIM_STATE_UNKNOWN);
         updateSubscriptionCarrierId(phoneId, IccCardConstants.INTENT_VALUE_ICC_ABSENT);
-        updateCarrierServices(phoneId, IccCardConstants.INTENT_VALUE_ICC_ABSENT);
+        updateCarrierServices(phoneId, simState);
     }
 
     protected void handleSimError(int phoneId) {
