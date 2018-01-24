@@ -152,6 +152,8 @@ public class PhoneFactory {
                 sMetricsCollector = new MetricsCollector(context);
 
                 sPhoneNotifier = new DefaultPhoneNotifier(context);
+                TelephonyComponentFactory telephonyComponentFactory
+                        = TelephonyComponentFactory.getInstance();
 
                 int cdmaSubscription = CdmaSubscriptionSourceManager.getDefault(context);
                 Rlog.i(LOG_TAG, "Cdma Subscription set to " + cdmaSubscription);
@@ -172,7 +174,7 @@ public class PhoneFactory {
                     networkModes[i] = RILConstants.PREFERRED_NETWORK_MODE;
 
                     Rlog.i(LOG_TAG, "Network Mode set to " + Integer.toString(networkModes[i]));
-                    sCommandsInterfaces[i] = new RIL(context,
+                    sCommandsInterfaces[i] = telephonyComponentFactory.makeRIL(context,
                             RadioAccessFamily.getRafFromNetworkType(networkModes[i]),
                             cdmaSubscription, i);
                 }
@@ -208,7 +210,22 @@ public class PhoneFactory {
                 }
 
                 for (int i = 0; i < numPhones; i++) {
-                    sPhones[i] = createPhone(context, i);
+                    Phone phone = null;
+                    int phoneType = TelephonyManager.getPhoneType(networkModes[i]);
+                    if (phoneType == PhoneConstants.PHONE_TYPE_GSM) {
+                        phone = telephonyComponentFactory.makePhone(context,
+                                sCommandsInterfaces[i], sPhoneNotifier, i,
+                                PhoneConstants.PHONE_TYPE_GSM,
+                                telephonyComponentFactory);
+                    } else if (phoneType == PhoneConstants.PHONE_TYPE_CDMA) {
+                        phone = telephonyComponentFactory.makePhone(context,
+                                sCommandsInterfaces[i], sPhoneNotifier, i,
+                                PhoneConstants.PHONE_TYPE_CDMA_LTE,
+                                telephonyComponentFactory);
+                    }
+                    Rlog.i(LOG_TAG, "Creating Phone with type = " + phoneType + " sub = " + i);
+
+                    sPhones[i] = phone;
                 }
 
                 // Set the default phone in base class.
@@ -273,6 +290,8 @@ public class PhoneFactory {
                     sTelephonyNetworkFactories[i] = new TelephonyNetworkFactory(
                             Looper.myLooper(), sPhones[i]);
                 }
+                telephonyComponentFactory.makeExtTelephonyClasses(
+                        context, sPhones, sCommandsInterfaces);
             }
         }
     }

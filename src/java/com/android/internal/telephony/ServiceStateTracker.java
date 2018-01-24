@@ -192,7 +192,7 @@ public class ServiceStateTracker extends Handler {
      * expected responses in this pollingContext.
      */
     @VisibleForTesting
-    public int[] mPollingContext;
+    protected int[] mPollingContext;
     @UnsupportedAppUsage
     private boolean mDesiredPowerState;
 
