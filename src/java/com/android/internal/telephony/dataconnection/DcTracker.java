@@ -2495,6 +2495,7 @@ public class DcTracker extends Handler {
 
         mAutoAttachEnabled.set(false);
         setDefaultPreferredApnIfNeeded();
+        mDataEnabledSettings.setDefaultMobileDataEnabled();
         read5GConfiguration();
         registerSettingsObserver();
         SubscriptionPlan[] plans = mNetworkPolicyManager.getSubscriptionPlans(
