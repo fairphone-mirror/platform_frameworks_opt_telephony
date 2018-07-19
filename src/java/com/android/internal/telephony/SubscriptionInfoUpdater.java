@@ -139,7 +139,7 @@ public class SubscriptionInfoUpdater extends Handler {
     }
 
     private void initializeCarrierApps() {
-        // Initialize carrier apps:
+        // Initialize carrier apps (carrier-privileged and carrier-matching):
         // -Now (on system startup)
         // -Whenever new carrier privilege rules might change (new SIM is loaded)
         // -Whenever we switch to a new user
@@ -154,6 +154,8 @@ public class SubscriptionInfoUpdater extends Handler {
                     CarrierAppUtils.disableCarrierAppsUntilPrivileged(mContext.getOpPackageName(),
                             mPackageManager, TelephonyManager.getDefault(),
                             mContext.getContentResolver(), mCurrentlyActiveUserId);
+                    CarrierAppUtils.disableSpecialCarrierAppsUntilMatched(mContext,
+                            mPackageManager, TelephonyManager.getDefault(), mCurrentlyActiveUserId);
 
                     if (reply != null) {
                         try {
@@ -180,6 +182,8 @@ public class SubscriptionInfoUpdater extends Handler {
         CarrierAppUtils.disableCarrierAppsUntilPrivileged(mContext.getOpPackageName(),
                 mPackageManager, TelephonyManager.getDefault(), mContext.getContentResolver(),
                 mCurrentlyActiveUserId);
+        CarrierAppUtils.disableSpecialCarrierAppsUntilMatched(mContext,
+                mPackageManager, TelephonyManager.getDefault(), mCurrentlyActiveUserId);
     }
 
     private final BroadcastReceiver sReceiver = new  BroadcastReceiver() {
@@ -517,6 +521,8 @@ public class SubscriptionInfoUpdater extends Handler {
         CarrierAppUtils.disableCarrierAppsUntilPrivileged(mContext.getOpPackageName(),
                 mPackageManager, TelephonyManager.getDefault(), mContext.getContentResolver(),
                 mCurrentlyActiveUserId);
+        CarrierAppUtils.disableSpecialCarrierAppsUntilMatched(mContext,
+                mPackageManager, TelephonyManager.getDefault(), mCurrentlyActiveUserId);
 
         broadcastSimStateChanged(slotId, IccCardConstants.INTENT_VALUE_ICC_LOADED, null);
         updateCarrierServices(slotId, IccCardConstants.INTENT_VALUE_ICC_LOADED);
