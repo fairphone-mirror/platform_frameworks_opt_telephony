@@ -136,7 +136,7 @@ public class SubscriptionInfoUpdater extends Handler {
     }
 
     private void initializeCarrierApps() {
-        // Initialize carrier apps:
+        // Initialize carrier apps (carrier-privileged and carrier-matching):
         // -Now (on system startup)
         // -Whenever new carrier privilege rules might change (new SIM is loaded)
         // -Whenever we switch to a new user
@@ -150,6 +150,8 @@ public class SubscriptionInfoUpdater extends Handler {
                     CarrierAppUtils.disableCarrierAppsUntilPrivileged(mContext.getOpPackageName(),
                             mPackageManager, TelephonyManager.getDefault(),
                             mContext.getContentResolver(), mCurrentlyActiveUserId);
+                    CarrierAppUtils.disableSpecialCarrierAppsUntilMatched(mContext,
+                            mPackageManager, TelephonyManager.getDefault(), mCurrentlyActiveUserId);
 
                     if (reply != null) {
                         try {
@@ -166,6 +168,8 @@ public class SubscriptionInfoUpdater extends Handler {
         CarrierAppUtils.disableCarrierAppsUntilPrivileged(mContext.getOpPackageName(),
                 mPackageManager, TelephonyManager.getDefault(), mContext.getContentResolver(),
                 mCurrentlyActiveUserId);
+        CarrierAppUtils.disableSpecialCarrierAppsUntilMatched(mContext,
+                mPackageManager, TelephonyManager.getDefault(), mCurrentlyActiveUserId);
     }
 
     public void updateInternalIccState(String simStatus, String reason, int slotId) {
@@ -459,6 +463,8 @@ public class SubscriptionInfoUpdater extends Handler {
         CarrierAppUtils.disableCarrierAppsUntilPrivileged(mContext.getOpPackageName(),
                 mPackageManager, TelephonyManager.getDefault(),
                 mContext.getContentResolver(), mCurrentlyActiveUserId);
+        CarrierAppUtils.disableSpecialCarrierAppsUntilMatched(mContext,
+                mPackageManager, TelephonyManager.getDefault(), mCurrentlyActiveUserId);
 
         broadcastSimStateChanged(loadedSlotId, IccCardConstants.INTENT_VALUE_ICC_LOADED, null);
         broadcastSimCardStateChanged(loadedSlotId, TelephonyManager.SIM_STATE_PRESENT);
