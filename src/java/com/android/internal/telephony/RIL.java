@@ -2422,6 +2422,10 @@ public class RIL extends BaseCommands implements CommandsInterface {
                         + " operatorNumeric = " + operatorNumeric + ", ran = " + ran);
             }
 
+            if (!TextUtils.isEmpty(operatorNumeric)) {
+                operatorNumeric += "+";
+            }
+
             try {
                 networkProxy.setNetworkSelectionModeManual(rr.mSerial,
                         RILUtils.convertNullToEmptyString(operatorNumeric), ran);
