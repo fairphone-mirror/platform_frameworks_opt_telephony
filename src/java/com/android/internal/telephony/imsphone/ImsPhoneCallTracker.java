@@ -3092,7 +3092,7 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
             case ImsReasonInfo.CODE_MEDIA_NO_DATA:
                 return DisconnectCause.MEDIA_TIMEOUT;
 
-            case ImsReasonInfo.CODE_UNSPECIFIED:
+            case ImsReasonInfo.CODE_RADIO_INTERNAL_ERROR:
                 if (mPhone.getDefaultPhone().getServiceStateTracker().mRestrictedState
                         .isCsRestricted()) {
                     return DisconnectCause.CS_RESTRICTED;
