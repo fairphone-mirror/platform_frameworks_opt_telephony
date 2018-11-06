@@ -346,6 +346,7 @@ public class ServiceStateTracker extends Handler {
     private int mPrevSubId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
 
     private boolean mImsRegistered = false;
+    private boolean mCarrierConfigLoaded = false;
 
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     private SubscriptionManager mSubscriptionManager;
@@ -2688,7 +2689,7 @@ public class ServiceStateTracker extends Handler {
              * The test for the operators is to handle special roaming
              * agreements and MVNO's.
              */
-            boolean roaming = (mGsmVoiceRoaming || mGsmDataRoaming);
+            boolean roaming = (mGsmVoiceRoaming || mGsmDataRoaming) && mCarrierConfigLoaded;
 
             if (roaming && !isOperatorConsideredRoaming(mNewSS)
                     && (isSameNamedOperators(mNewSS) || isOperatorConsideredNonRoaming(mNewSS))) {
@@ -5160,6 +5161,9 @@ public class ServiceStateTracker extends Handler {
             mEriManager.loadEriFile();
             mCdnr.updateEfForEri(getOperatorNameFromEri());
         }
+
+        mCarrierConfigLoaded = true;
+        pollState();
 
         updateOperatorNamePattern(config);
         mCdnr.updateEfFromCarrierConfig(config);
