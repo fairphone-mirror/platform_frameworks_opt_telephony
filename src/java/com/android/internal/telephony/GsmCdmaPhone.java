@@ -122,6 +122,7 @@ import com.android.internal.telephony.uicc.UiccPort;
 import com.android.internal.telephony.uicc.UiccProfile;
 import com.android.internal.telephony.uicc.UiccSlot;
 import com.android.internal.telephony.util.ArrayUtils;
+import com.android.internal.telephony.util.QtiImsUtils;
 import com.android.telephony.Rlog;
 
 import java.io.FileDescriptor;
@@ -134,8 +135,6 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import org.codeaurora.ims.QtiCallConstants;
 
 /**
  * {@hide}
