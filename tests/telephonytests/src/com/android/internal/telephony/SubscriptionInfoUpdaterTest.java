@@ -37,7 +37,6 @@ import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.IPackageManager;
 import android.content.pm.UserInfo;
 import android.net.Uri;
 import android.os.Looper;
@@ -160,8 +159,10 @@ public class SubscriptionInfoUpdaterTest extends TelephonyTest {
                 .getActiveSubIdList(/*visibleOnly*/false);
         mIccRecord = mUiccProfile.getIccRecords();
 
-        mUpdater =
-                new SubscriptionInfoUpdater(Looper.myLooper(), mContext, mSubscriptionController);
+        mUpdater = TelephonyComponentFactory.getInstance().inject(SubscriptionInfoUpdater.class.
+                       getName()).makeSubscriptionInfoUpdater(Looper.myLooper(), mContext,
+                       mSubscriptionController);
+
         processAllMessages();
 
         assertFalse(mUpdater.isSubInfoInitialized());

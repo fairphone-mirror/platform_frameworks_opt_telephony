@@ -143,7 +143,10 @@ public class SubscriptionControllerTest extends TelephonyTest {
         replaceInstance(MultiSimSettingController.class, "sInstance", null,
                 mMultiSimSettingControllerMock);
 
-        mSubscriptionControllerUT = SubscriptionController.init(mContext);
+        TelephonyComponentFactory.getInstance().inject(SubscriptionController.class.
+                getName()).initSubscriptionController(mContext, null);
+        mSubscriptionControllerUT = SubscriptionController.getInstance();
+
         mCallingPackage = mContext.getOpPackageName();
         mCallingFeature = mContext.getAttributionTag();
 

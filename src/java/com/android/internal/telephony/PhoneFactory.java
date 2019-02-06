@@ -174,9 +174,10 @@ public class PhoneFactory {
                     networkModes[i] = RILConstants.PREFERRED_NETWORK_MODE;
 
                     Rlog.i(LOG_TAG, "Network Mode set to " + Integer.toString(networkModes[i]));
-                    sCommandsInterfaces[i] = telephonyComponentFactory.makeRIL(context,
-                            RadioAccessFamily.getRafFromNetworkType(networkModes[i]),
-                            cdmaSubscription, i);
+                    sCommandsInterfaces[i] = telephonyComponentFactory.inject(RIL.class.getName()).
+                            makeRIL(context,
+                                    RadioAccessFamily.getRafFromNetworkType(networkModes[i]),
+                                    cdmaSubscription, i);
                 }
 
                 if (numPhones > 0) {
@@ -212,16 +213,16 @@ public class PhoneFactory {
                 for (int i = 0; i < numPhones; i++) {
                     Phone phone = null;
                     int phoneType = TelephonyManager.getPhoneType(networkModes[i]);
+                    TelephonyComponentFactory injectedComponentFactory =
+                            telephonyComponentFactory.inject(GsmCdmaPhone.class.getName());
                     if (phoneType == PhoneConstants.PHONE_TYPE_GSM) {
-                        phone = telephonyComponentFactory.makePhone(context,
+                        phone = injectedComponentFactory.makePhone(context,
                                 sCommandsInterfaces[i], sPhoneNotifier, i,
-                                PhoneConstants.PHONE_TYPE_GSM,
-                                telephonyComponentFactory);
+                                PhoneConstants.PHONE_TYPE_GSM, injectedComponentFactory);
                     } else if (phoneType == PhoneConstants.PHONE_TYPE_CDMA) {
-                        phone = telephonyComponentFactory.makePhone(context,
+                        phone = injectedComponentFactory.makePhone(context,
                                 sCommandsInterfaces[i], sPhoneNotifier, i,
-                                PhoneConstants.PHONE_TYPE_CDMA_LTE,
-                                telephonyComponentFactory);
+                                PhoneConstants.PHONE_TYPE_CDMA_LTE, injectedComponentFactory);
                     }
                     Rlog.i(LOG_TAG, "Creating Phone with type = " + phoneType + " sub = " + i);
 
@@ -288,10 +289,10 @@ public class PhoneFactory {
 
                 for (int i = 0; i < numPhones; i++) {
                     sTelephonyNetworkFactories[i] = new TelephonyNetworkFactory(
-                            Looper.myLooper(), sPhones[i]);
+                            Looper.myLooper(), sPhones[i], sPhoneSwitcher);
                 }
-                telephonyComponentFactory.makeExtTelephonyClasses(
-                        context, sPhones, sCommandsInterfaces);
+                telephonyComponentFactory.inject(TelephonyComponentFactory.class.getName()).
+                        makeExtTelephonyClasses(context, sPhones, sCommandsInterfaces);
             }
         }
     }
@@ -327,7 +328,7 @@ public class PhoneFactory {
                     sPhones[i].createImsPhone();
                 }
                 sTelephonyNetworkFactories[i] = new TelephonyNetworkFactory(
-                        Looper.myLooper(), sPhones[i]);
+                        Looper.myLooper(), sPhones[i], sPhoneSwitcher);
             }
         }
     }
