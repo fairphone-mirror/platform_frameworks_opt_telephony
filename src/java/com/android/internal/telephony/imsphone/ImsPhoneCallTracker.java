@@ -3416,7 +3416,9 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
             }
 
             if (reasonInfo.getCode() == ImsReasonInfo.CODE_SIP_ALTERNATE_EMERGENCY_CALL
-                    && mAutoRetryFailedWifiEmergencyCall) {
+                    && mAutoRetryFailedWifiEmergencyCall
+                    && imsCall.getCallProfile().getEmergencyServiceCategories()
+                    != EmergencyNumber.EMERGENCY_SERVICE_CATEGORY_UNSPECIFIED) {
                 Pair<ImsCall, ImsReasonInfo> callInfo = new Pair<>(imsCall, reasonInfo);
                 mPhone.getDefaultPhone().mCi.registerForOn(ImsPhoneCallTracker.this,
                         EVENT_REDIAL_WIFI_E911_CALL, callInfo);
