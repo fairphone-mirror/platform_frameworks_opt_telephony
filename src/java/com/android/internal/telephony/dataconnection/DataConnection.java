@@ -203,9 +203,6 @@ public class DataConnection extends StateMachine {
     // The subscription id associated with this data connection.
     private int mSubId;
 
-    private static final String ACTION_DDS_SWITCH_DONE
-            = "org.codeaurora.intent.action.ACTION_DDS_SWITCH_DONE";
-
     // The data connection controller
     private DcController mDcController;
 
@@ -364,8 +361,6 @@ public class DataConnection extends StateMachine {
     private final VcnNetworkPolicyChangeListener mVcnPolicyChangeListener =
             new DataConnectionVcnNetworkPolicyChangeListener();
 
-    private boolean mRegistered = false;
-
 
     // ***** Event codes for driving the state machine, package visible for Dcc
     static final int BASE = Protocol.BASE_DATA_CONNECTION;
@@ -406,8 +401,7 @@ public class DataConnection extends StateMachine {
     static final int EVENT_ALLOCATE_PDU_SESSION_ID = BASE + 37;
     static final int EVENT_RELEASE_PDU_SESSION_ID = BASE + 38;
     static final int EVENT_LINK_BANDWIDTH_ESTIMATOR_UPDATE = BASE + 39;
-    static final int EVENT_DATA_CONNECTION_DDS_SWITCHED = BASE + 40;
-    private static final int CMD_TO_STRING_COUNT = EVENT_DATA_CONNECTION_DDS_SWITCHED - BASE + 1;
+    private static final int CMD_TO_STRING_COUNT = EVENT_LINK_BANDWIDTH_ESTIMATOR_UPDATE - BASE + 1;
 
     private static String[] sCmdToString = new String[CMD_TO_STRING_COUNT];
     static {
@@ -459,8 +453,6 @@ public class DataConnection extends StateMachine {
         sCmdToString[EVENT_RELEASE_PDU_SESSION_ID - BASE] = "EVENT_RELEASE_PDU_SESSION_ID";
         sCmdToString[EVENT_LINK_BANDWIDTH_ESTIMATOR_UPDATE - BASE] =
                 "EVENT_LINK_BANDWIDTH_ESTIMATOR_UPDATE";
-        sCmdToString[EVENT_DATA_CONNECTION_DDS_SWITCHED - BASE] =
-                "EVENT_DATA_CONNECTION_DDS_SWITCHED";
     }
     // Convert cmd to string or null if unknown
     static String cmdToString(int cmd) {
@@ -788,24 +780,6 @@ public class DataConnection extends StateMachine {
         }
         return false;
     }
-
-    /* Receiver to handle DDS change event */
-    private BroadcastReceiver mBroadcastReceiver = new BroadcastReceiver() {
-        public void onReceive(Context context, Intent intent) {
-            String action = intent.getAction();
-            log("mBroadcastReceiver - " + action);
-            if (action.equals(ACTION_DDS_SWITCH_DONE)) {
-                int ddsSubId = intent.getIntExtra(PhoneConstants.SUBSCRIPTION_KEY,
-                        SubscriptionManager.INVALID_SUBSCRIPTION_ID);
-                log("got ACTION_DDS_SWITCH_DONE, new DDS = "
-                        + ddsSubId + "update network score");
-                if (mNetworkAgent != null && mPhone.getSubId() != ddsSubId) {
-                    DataConnection.this.sendMessage(DataConnection.this.
-                            obtainMessage(EVENT_DATA_CONNECTION_DDS_SWITCHED));
-                }
-            }
-        }
-    };
 
     //***** Constructor (NOTE: uses dcc.getHandler() as its Handler)
     private DataConnection(Phone phone, String tagSuffix, int id,
@@ -2453,11 +2427,7 @@ public class DataConnection extends StateMachine {
                     retVal = HANDLED;
                     break;
                 }
-                case EVENT_DATA_CONNECTION_DDS_SWITCHED:
-                    if (mNetworkAgent != null) {
-                        mNetworkAgent.sendNetworkScore(50);
-                    }
-                    break;
+
                 default:
                     if (DBG) {
                         log("DcDefaultState: ignore msg.what=" + getWhatToString(msg.what));
@@ -3025,12 +2995,6 @@ public class DataConnection extends StateMachine {
                 mPhone.mCi.registerForLceInfo(
                         getHandler(), DataConnection.EVENT_LINK_CAPACITY_CHANGED, null);
             }
-            if (isApnTypeDefault() && !mRegistered) {
-                /* Start listening to the DDS change event. */
-                mPhone.getContext().registerReceiver(mBroadcastReceiver,
-                        new IntentFilter(ACTION_DDS_SWITCH_DONE));
-                mRegistered = true;
-            }
             notifyDataConnectionState();
             TelephonyMetrics.getInstance().writeRilDataCallEvent(mPhone.getPhoneId(),
                     mCid, getApnTypeBitmask(), RilDataCall.State.CONNECTED);
@@ -3045,10 +3009,6 @@ public class DataConnection extends StateMachine {
             if (mTransportType == AccessNetworkConstants.TRANSPORT_TYPE_WWAN) {
                 mPhone.mCi.unregisterForNattKeepaliveStatus(getHandler());
                 mPhone.mCi.unregisterForLceInfo(getHandler());
-            }
-            if (mRegistered) {
-                mPhone.getContext().unregisterReceiver(mBroadcastReceiver);
-                mRegistered = false;
             }
 
             // If we are still owning this agent, then we should inform connectivity service the
