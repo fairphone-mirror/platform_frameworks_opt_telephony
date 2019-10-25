@@ -2691,6 +2691,11 @@ public class GsmCdmaPhone extends Phone {
                 } else {
                     loge("Unexpected phoneId: " + mPhoneId + ". Not exposing IMEI.");
                 }
+
+                if (mMeid.matches("^0*$")) {
+                    logd("EVENT_GET_DEVICE_IDENTITY_DONE: set mMeid to null");
+                    mMeid = null;
+                }
             }
             break;
 
