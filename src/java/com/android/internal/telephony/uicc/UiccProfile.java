@@ -320,12 +320,6 @@ public class UiccProfile extends IccCard {
         mLock = lock;
         mUiccCard = uiccCard;
         mPhoneId = phoneId;
-        // set current app type based on phone type - do this before calling update() as that
-        // calls updateIccAvailability() which uses mCurrentAppType
-        Phone phone = PhoneFactory.getPhone(phoneId);
-        if (phone != null) {
-            setCurrentAppType(phone.getPhoneType() == PhoneConstants.PHONE_TYPE_GSM);
-        }
 
         if (mUiccCard instanceof EuiccCard) {
             // for RadioConfig<1.2 eid is not known when the EuiccCard is constructed
@@ -335,7 +329,14 @@ public class UiccProfile extends IccCard {
 
         update(c, ci, ics);
         ci.registerForOffOrNotAvailable(mHandler, EVENT_RADIO_OFF_OR_UNAVAILABLE, null);
+
+        Phone phone = PhoneFactory.getPhone(phoneId);
+        if (phone != null) {
+            setCurrentAppType(phone.getPhoneType() == PhoneConstants.PHONE_TYPE_GSM);
+        }
+
         resetProperties();
+        updateIccAvailability(false);
 
         IntentFilter intentfilter = new IntentFilter();
         intentfilter.addAction(CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED);
@@ -406,7 +407,6 @@ public class UiccProfile extends IccCard {
     }
 
     private void setCurrentAppType(boolean isGsm) {
-        if (VDBG) log("setCurrentAppType");
         int primaryAppType;
         int secondaryAppType;
         if (isGsm) {
@@ -424,6 +424,7 @@ public class UiccProfile extends IccCard {
                 mCurrentAppType = secondaryAppType;
             }
         }
+        log("setCurrentAppType to be " + mCurrentAppType);
     }
 
     /**
