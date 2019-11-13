@@ -514,6 +514,11 @@ public class TelephonyComponentFactory {
         Rlog.d(LOG_TAG, "makeExtTelephonyClasses");
     }
 
+    public CarrierInfoManager makeCarrierInfoManager(Phone phone) {
+        Rlog.i(TAG, " makeCarrierInfoManager ");
+        return new CarrierInfoManager();
+    }
+
     /**
      * Create a new data network controller instance. The instance is per-SIM. On multi-sim devices,
      * there will be multiple {@link DataNetworkController} instances.

@@ -484,7 +484,8 @@ public class GsmCdmaPhone extends Phone {
                 android.Manifest.permission.MODIFY_PHONE_STATE, null, Context.RECEIVER_EXPORTED);
 
         mCDM = new CarrierKeyDownloadManager(this);
-        mCIM = new CarrierInfoManager();
+        mCIM = mTelephonyComponentFactory.inject(CarrierInfoManager.class.getName())
+                .makeCarrierInfoManager(this);
     }
 
     private void initRatSpecific(int precisePhoneType) {
