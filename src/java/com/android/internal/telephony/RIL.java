@@ -1171,7 +1171,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
         }
     }
 
-    private RILRequest obtainRequest(int request, Message result, WorkSource workSource) {
+    protected RILRequest obtainRequest(int request, Message result, WorkSource workSource) {
         RILRequest rr = RILRequest.obtain(request, result, workSource);
         addRequest(rr);
         return rr;
@@ -1190,7 +1190,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
         return rr.mSerial;
     }
 
-    private void handleRadioProxyExceptionForRR(int service, String caller, Exception e) {
+    protected void handleRadioProxyExceptionForRR(int service, String caller, Exception e) {
         riljLoge(caller + ": " + e);
         e.printStackTrace();
         mIsRadioProxyInitialized = false;
