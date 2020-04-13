@@ -1720,20 +1720,34 @@ public class SubscriptionController extends ISub.Stub {
             throw new RuntimeException("setDefaultDataSubId called with DEFAULT_SUB_ID");
         }
 
+        ProxyController proxyController = ProxyController.getInstance();
         int len = sPhones.length;
         logdl("[setDefaultDataSubId] num phones=" + len + ", subId=" + subId);
 
         if (SubscriptionManager.isValidSubscriptionId(subId)) {
             // Only re-map modems if the new default data sub is valid
             RadioAccessFamily[] rafs = new RadioAccessFamily[len];
+            boolean atLeastOneMatch = false;
             for (int phoneId = 0; phoneId < len; phoneId++) {
                 Phone phone = sPhones[phoneId];
+                int raf;
                 int id = phone.getSubId();
-                int raf = sPhones[phoneId].getRadioAccessFamily();
+                if (id == subId) {
+                    // TODO Handle the general case of N modems and M subscriptions.
+                    raf = proxyController.getMaxRafSupported();
+                    atLeastOneMatch = true;
+                } else {
+                    // TODO Handle the general case of N modems and M subscriptions.
+                    raf = proxyController.getMinRafSupported();
+                }
                 logdl("[setDefaultDataSubId] phoneId=" + phoneId + " subId=" + id + " RAF=" + raf);
                 rafs[phoneId] = new RadioAccessFamily(phoneId, raf);
             }
-            ProxyController.getInstance().setRadioCapability(rafs);
+            if (atLeastOneMatch) {
+                proxyController.setRadioCapability(rafs);
+            } else {
+                if (DBG) logdl("[setDefaultDataSubId] no valid subId's found - not updating.");
+            }
         }
 
         // FIXME is this still needed?
