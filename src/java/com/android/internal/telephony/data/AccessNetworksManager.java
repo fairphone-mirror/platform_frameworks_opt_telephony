@@ -756,9 +756,8 @@ public class AccessNetworksManager extends Handler {
         final SharedPreferences.Editor editor = sp.edit();
         final String key = String.format(APN_TRANSPORT, apnType, mPhone.getPhoneId());
         editor.putInt(key, transport);
-        editor.apply();
-        logl("setCurrentTransport: apnType=" + ApnSetting.getApnTypeString(apnType)
-                + ", transport=" + AccessNetworkConstants.transportTypeToString(transport));
+        boolean result = editor.commit();
+        logl("setCurrentTransport: key=" + key + ", result=" + result);
     }
 
     private static @TransportType int getTransportFromAccessNetwork(int accessNetwork) {
