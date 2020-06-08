@@ -1548,7 +1548,10 @@ public class SubscriptionController extends ISub.Stub {
                     if (!TextUtils.isEmpty(simCarrierName)) {
                         nameToSet = simCarrierName;
                     } else {
-                        nameToSet = "CARD " + Integer.toString(slotIndex + 1);
+                        nameToSet =
+                                mContext.getString(
+                                        com.android.internal.R.string.sim_default_name,
+                                        Integer.toString(slotIndex + 1));
                     }
 
                     ContentValues value = new ContentValues();
