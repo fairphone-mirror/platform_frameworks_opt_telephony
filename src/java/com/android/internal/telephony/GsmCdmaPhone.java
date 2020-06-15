@@ -2683,6 +2683,14 @@ public class GsmCdmaPhone extends Phone {
                 mImeiSv = respId[1];
                 mEsn  =  respId[2];
                 mMeid =  respId[3];
+
+                if (mPhoneId == 0) {
+                    SystemProperties.set("persist.radio.device.imei", getImei());
+                } else if (mPhoneId == 1) {
+                    SystemProperties.set("persist.radio.device.imei2", getImei());
+                } else {
+                    loge("Unexpected phoneId: " + mPhoneId + ". Not exposing IMEI.");
+                }
             }
             break;
 
