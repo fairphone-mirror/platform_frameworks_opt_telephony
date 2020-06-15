@@ -3122,6 +3122,13 @@ public class GsmCdmaPhone extends Phone {
                     logd("EVENT_GET_DEVICE_IDENTITY_DONE: set mMeid to null");
                     mMeid = null;
                 }
+                if (mPhoneId == 0) {
+                    SystemProperties.set("persist.radio.device.imei", getImei());
+                } else if (mPhoneId == 1) {
+                    SystemProperties.set("persist.radio.device.imei2", getImei());
+                } else {
+                    loge("Unexpected phoneId: " + mPhoneId + ". Not exposing IMEI.");
+                }
             }
             break;
 
