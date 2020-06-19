@@ -94,6 +94,8 @@ public class SubscriptionInfoUpdater extends Handler {
     private static final int EVENT_REFRESH_EMBEDDED_SUBSCRIPTIONS = 12;
     private static final int EVENT_MULTI_SIM_CONFIG_CHANGED = 13;
     private static final int EVENT_INACTIVE_SLOT_ICC_STATE_CHANGED = 14;
+    private static final int EVENT_QUERY_SMSC_DONE = 15;
+    private static final int EVENT_UPDATE_SMSC_DONE = 16;
 
     private static final String ICCID_STRING_FOR_NO_SIM = "";
 
@@ -122,6 +124,26 @@ public class SubscriptionInfoUpdater extends Handler {
     private int mCurrentlyActiveUserId;
     private CarrierServiceBindHelper mCarrierServiceBindHelper;
 
+    public static final String GERMANY_SMSC = "\"+491722270333\",145";
+    public static final String UNITED_KINGDOM_SMSC = "\"+447785016005\",145";
+    public static final String SPAIN_SMSC = "\"+34607003110\",145";
+    public static final String ITALY_SMSC = "\"+393492000200\",145";
+    public static final String NETHERLANDS_SMSC = "\"+316540881000\",145";
+    public static final String IRELAND_SMSC = "\"+35387699989\"";
+
+    public static final int GERMANY_MCC_MNC = 26202;
+    public static final int UNITED_KINGDOM_MCC_MNC = 23415;
+    public static final int SPAIN_MCC_MNC = 21401;
+    public static final int ITALY_MCC_MNC = 22210;
+    public static final int NETHERLANDS_MCC_MNC = 20404;
+    public static final int IRELAND_MCC_MNC = 27201;
+
+    public static final String SPN_NAME_GERMANY = "Vodafone.de";
+    public static final String SPN_NAME_UK = "vodafone UK";
+    public static final String SPN_NAME_SPAIN = "vodafone ES";
+    public static final String SPN_NAME_ITALY = "vodafone IT";
+    public static final String SPN_NAME_NETHERLANDS = "Vodafone NL";
+    public static final String SPN_NAME_IRELAND = "Vodafone Ireland";
     private volatile boolean shouldRetryUpdateEmbeddedSubscriptions = false;
     private final CopyOnWriteArraySet<Integer> retryUpdateEmbeddedSubscriptionCards =
         new CopyOnWriteArraySet<>();
@@ -357,6 +379,91 @@ public class SubscriptionInfoUpdater extends Handler {
                 });
                 break;
 
+            case EVENT_QUERY_SMSC_DONE: {
+                if (DBG) logd("djc smsc msg EVENT_QUERY_SMSC_DONE:");
+                final AsyncResult ar = (AsyncResult) msg.obj;
+                final Integer slotId = (Integer) ar.userObj;
+                if (ar.exception != null) {
+                    logd("djc smsc exception msg:" + ar.exception);
+                    break;
+                }
+
+                if (DBG) logd("djc smsc msg:" + (String) ar.result);
+                final String messageSmsc = (String) ar.result;
+
+                final TelephonyManager tm = TelephonyManager.getDefault();
+                final int phoneId = PhoneFactory.getPhone(slotId).getPhoneId();
+                final String messageSpn = tm.getSimOperatorNameForPhone(phoneId);
+                final String messageOperator =
+                        PhoneFactory.getPhone(slotId).getOperatorNumeric();
+                if (DBG) {
+                    logd("djc operator slot =" + slotId + " phoneid =" + phoneId);
+                    logd("djc operator spn msg:" + messageSpn);
+                    logd("djc operator mccmnc msg:" + messageOperator);
+                }
+                final int messageMccMnc = Integer.parseInt(messageOperator);
+
+                final String operatorSmsc;
+                final String operatorSpn;
+
+                switch (messageMccMnc) {
+                    case 26202:
+                    case 26203:
+                    case 26204:
+                    case 26205:
+                    case 26206:
+                    case 26207:
+                    case 26208:
+                    case 26209:
+                        operatorSmsc = GERMANY_SMSC;
+                        operatorSpn = SPN_NAME_GERMANY;
+                        break;
+                    case UNITED_KINGDOM_MCC_MNC:
+                        operatorSmsc = UNITED_KINGDOM_SMSC;
+                        operatorSpn = SPN_NAME_UK;
+                        break;
+                    case SPAIN_MCC_MNC:
+                        operatorSmsc = SPAIN_SMSC;
+                        operatorSpn = SPN_NAME_SPAIN;
+                        break;
+                    case ITALY_MCC_MNC:
+                        operatorSmsc = ITALY_SMSC;
+                        operatorSpn = SPN_NAME_ITALY;
+                        break;
+                    case NETHERLANDS_MCC_MNC:
+                        operatorSmsc = NETHERLANDS_SMSC;
+                        operatorSpn = SPN_NAME_NETHERLANDS;
+                        break;
+                    case IRELAND_MCC_MNC:
+                        operatorSmsc = IRELAND_SMSC;
+                        operatorSpn = SPN_NAME_IRELAND;
+                        break;
+                    default:
+                        operatorSmsc = null;
+                        operatorSpn = null;
+                        break;
+                }
+
+                if (operatorSmsc == null || operatorSpn == null) {
+                    break;
+                }
+                if ((!operatorSmsc.equals(messageSmsc))
+                        && operatorSpn.equalsIgnoreCase(messageSpn)) {
+                    PhoneFactory.getPhone(slotId)
+                            .setSmscAddress(operatorSmsc, obtainMessage(EVENT_UPDATE_SMSC_DONE));
+                }
+                break;
+            }
+
+            case EVENT_UPDATE_SMSC_DONE: {
+                final AsyncResult ar = (AsyncResult) msg.obj;
+                if (ar.exception != null) {
+                    logd("djc set smsc exception msg:" + ar.exception);
+                } else {
+                    logd("djc set smsc sucessfully ");
+                }
+                break;
+            }
             case EVENT_MULTI_SIM_CONFIG_CHANGED:
                 onMultiSimConfigChanged();
                 break;
@@ -629,6 +736,8 @@ public class SubscriptionInfoUpdater extends Handler {
         carrier config*/
         restoreSimSpecificSettingsForPhone(phoneId);
         updateCarrierServices(phoneId, IccCardConstants.INTENT_VALUE_ICC_LOADED);
+        PhoneFactory.getPhone(phoneId)
+            .getSmscAddress(obtainMessage(EVENT_QUERY_SMSC_DONE, new Integer(phoneId)));
     }
 
     /**
