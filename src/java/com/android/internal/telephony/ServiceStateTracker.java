@@ -361,6 +361,9 @@ public class ServiceStateTracker extends Handler {
     private Pattern mOperatorNameStringPattern;
     private PersistableBundle mCarrierConfig;
 
+    private static final String[] WFC_VODAFONE_ARRAY = {"20404", "26202", "26209"};
+    private static final String VODAFONE_CUSTOM_WFC_SPN = "Vodafone";
+
     private class SstSubscriptionsChangedListener extends OnSubscriptionsChangedListener {
 
         /**
@@ -2970,6 +2973,13 @@ public class ServiceStateTracker extends Handler {
                     && ((rule & CARRIER_NAME_DISPLAY_BITMASK_SHOW_SPN)
                     == CARRIER_NAME_DISPLAY_BITMASK_SHOW_SPN);
             if (DBG) log("updateSpnDisplay: rawSpn = " + spn);
+
+            final TelephonyManager tm = (TelephonyManager)
+                mPhone.getContext().getSystemService(Context.TELEPHONY_SERVICE);
+            final String simNumeric = tm.getSimOperatorNumericForPhone(mPhone.getPhoneId());
+            final boolean needChangeWFC = simNumeric != null && simNumeric.length() >= 5
+                && Arrays.asList(WFC_VODAFONE_ARRAY).contains(simNumeric.substring(0, 5));
+
             if (!TextUtils.isEmpty(crossSimSpnFormat)) {
                 if (!TextUtils.isEmpty(spn)) {
                     // Show SPN + Cross-SIM Calling If SIM has SPN and SPN display condition
@@ -2988,8 +2998,9 @@ public class ServiceStateTracker extends Handler {
                     }
                     plmn = String.format(crossSimSpnFormat, originalPlmn);
                 }
-            } else if (!TextUtils.isEmpty(spn) && !TextUtils.isEmpty(wfcVoiceSpnFormat)
-                    && !TextUtils.isEmpty(wfcDataSpnFormat)) {
+            } else if ((!TextUtils.isEmpty(spn) || needChangeWFC)
+                            && !TextUtils.isEmpty(wfcVoiceSpnFormat)
+                            && !TextUtils.isEmpty(wfcDataSpnFormat)) {
                 // Show SPN + Wi-Fi Calling If SIM has SPN and SPN display condition
                 // is satisfied or SPN override is enabled for this carrier.
 
@@ -2998,7 +3009,13 @@ public class ServiceStateTracker extends Handler {
                     wfcVoiceSpnFormat = wfcFlightSpnFormat;
                 }
 
-                String originalSpn = spn.trim();
+                final String originalSpn;
+                if (needChangeWFC) {
+                    // Override displayed SPN for Vodafone in some countries as requested.
+                    originalSpn = VODAFONE_CUSTOM_WFC_SPN;
+                } else {
+                    originalSpn = spn.trim();
+                }
                 spn = String.format(wfcVoiceSpnFormat, originalSpn);
                 dataSpn = String.format(wfcDataSpnFormat, originalSpn);
                 showSpn = true;
