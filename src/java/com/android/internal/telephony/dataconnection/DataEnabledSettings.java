@@ -221,6 +221,13 @@ public class DataEnabledSettings {
         // Can't disable data for stand alone opportunistic subscription.
         if (isStandAloneOpportunistic(mPhone.getSubId(), mPhone.getContext()) && !enabled) return;
 
+        if (isProvisioning()) {
+            Settings.Global.putInt(
+                    mResolver,
+                    Settings.Global.DEVICE_PROVISIONING_MOBILE_DATA_ENABLED,
+                    enabled ? 1 : 0);
+        }
+
         boolean changed = GlobalSettingsHelper.setInt(mPhone.getContext(),
                 Settings.Global.MOBILE_DATA, mPhone.getSubId(), (enabled ? 1 : 0));
         if (changed) {
@@ -274,9 +281,21 @@ public class DataEnabledSettings {
 
         if (useDefaultValue) {
             boolean defaultVal = "true".equalsIgnoreCase(SystemProperties.get(
-                   "ro.com.android.mobiledata", "true"));
+                   "ro.com.android.mobiledata", "false"));
             log("etDefaultMobileDataEnabled " + setting + "default value: " + defaultVal);
+            final CarrierConfigManager configMgr = (CarrierConfigManager)
+                mPhone.getContext().getSystemService(Context.CARRIER_CONFIG_SERVICE);
+            defaultVal |= configMgr.getConfigForSubId(mPhone.getSubId()).getBoolean(
+                CarrierConfigManager.KEY_CARRIER_DEFAULT_DATA_ENABLED_BOOL);
             Settings.Global.putInt(mResolver, setting, defaultVal ? 1 : 0);
+            if (defaultVal) {
+                GlobalSettingsHelper.setInt(mPhone.getContext(),
+                        Settings.Global.MOBILE_DATA, mPhone.getSubId(), (defaultVal ? 1 : 0));
+                mPhone.notifyUserMobileDataStateChanged(defaultVal);
+                updateDataEnabledAndNotify(REASON_USER_DATA_ENABLED);
+                MultiSimSettingController.getInstance()
+                        .notifyUserDataEnabled(mPhone.getSubId(), defaultVal);
+            }
         }
     }
 
@@ -385,7 +404,7 @@ public class DataEnabledSettings {
 
     private synchronized void updateDataEnabled() {
         if (isProvisioning()) {
-            mIsDataEnabled = isProvisioningDataEnabled();
+            mIsDataEnabled = isProvisioningDataEnabled() && isUserDataEnabled();
         } else {
             mIsDataEnabled = mInternalDataEnabled && (isUserDataEnabled() || mDataEnabledOverride
                     .shouldOverrideDataEnabledSettings(mPhone, ApnSetting.TYPE_ALL))
@@ -498,7 +517,7 @@ public class DataEnabledSettings {
 
     public synchronized boolean isDataEnabled(int apnType) {
         if (isProvisioning()) {
-            return isProvisioningDataEnabled();
+            return isProvisioningDataEnabled() && isUserDataEnabled();
         } else {
             boolean userDataEnabled = isUserDataEnabled();
             // Check if we should temporarily enable data in certain conditions.
