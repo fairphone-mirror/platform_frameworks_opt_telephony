@@ -3727,11 +3727,42 @@ public class ServiceStateTracker extends Handler {
         return eriText;
     }
 
+    private Boolean isVirginSIM(String sVoiceOperatorNumeric, String sGID1) {
+        if ((sVoiceOperatorNumeric == null)
+                || (sVoiceOperatorNumeric.length() < 5)
+                || (sGID1 == null)) {
+            return false;
+        }
+        if ("23438".equals(sVoiceOperatorNumeric.substring(0, 5))) {
+            return true;
+        }
+        if ("23430".equals(sVoiceOperatorNumeric.substring(0, 5))) {
+            if (sGID1.matches("^280+$")) {
+                return true;
+            } else {
+                return false;
+            }
+        }
+        return false;
+    }
+
     /**
      * Get the service provider name with highest priority among various source.
      * @return service provider name.
      */
     public String getServiceProviderName() {
+        final TelephonyManager tm =
+                (TelephonyManager) mPhone.getContext().getSystemService(Context.TELEPHONY_SERVICE);
+        String sOperatorNumic = tm.getSimOperatorNumericForPhone(mPhone.getPhoneId());
+        int subId = mPhone.getSubId();
+        String sGID1 = "";
+        if (subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+            sGID1 = tm.getGroupIdLevel1(subId);
+        }
+        if (isVirginSIM(sOperatorNumic, sGID1)) {
+            return "Virgin";
+        }
+
         // BrandOverride has higher priority than the carrier config
         String operatorBrandOverride = getOperatorBrandOverride();
         if (!TextUtils.isEmpty(operatorBrandOverride)) {
