@@ -400,8 +400,7 @@ public class CarrierServiceStateTracker extends Handler {
                 .setSmallIcon(com.android.internal.R.drawable.stat_sys_warning)
                 .setColor(context.getResources().getColor(
                        com.android.internal.R.color.system_notification_accent_color));
-        getNotificationManager(context).notify(notificationType.getNotificationTag(),
-                notificationType.getNotificationId(), builder.build());
+        getNotificationManager(context).notify(notificationType.getTypeId(), builder.build());
     }
 
     /**
@@ -543,6 +542,11 @@ public class CarrierServiceStateTracker extends Handler {
         }
     }
 
+    private String getEmergencyDialogType() {
+        final Resources phoneRes = mPhone.getContext().getResources();
+        return phoneRes.getString(com.android.internal.R.string.config_show_notification_emergency_dialog_type);
+    }
+
     /**
      * Class that defines the emergency notification, which is shown when Wi-Fi Calling is
      * available.
@@ -569,10 +573,6 @@ public class CarrierServiceStateTracker extends Handler {
             this.mDelay = bundle.getInt(
                     CarrierConfigManager.KEY_EMERGENCY_NOTIFICATION_DELAY_INT);
             Rlog.i(LOG_TAG, "reading time to delay notification emergency: " + mDelay);
-            if (mDelay == UNINITIALIZED_DELAY_VALUE) {
-                unregisterWfcSettingObserver();
-                return;
-            }
         }
 
         public int getDelay() {
@@ -597,8 +597,19 @@ public class CarrierServiceStateTracker extends Handler {
         public boolean sendMessage() {
             Rlog.i(LOG_TAG, "EmergencyNetworkNotification: sendMessage() w/values: "
                     + "," + mDelay + "," + isPhoneRegisteredForWifiCalling() + ","
-                    + mSST.isRadioOn());
-            if (mDelay == UNINITIALIZED_DELAY_VALUE || !isPhoneRegisteredForWifiCalling()) {
+                    + mSST.isRadioOn() + "," + getEmergencyNotificationPreference());
+            int subId = mPhone.getSubId();
+            Rlog.d(LOG_TAG, "sendMessage subId=" + subId);
+            if (SubscriptionManager.isValidSubscriptionId(subId)) {
+                ImsMmTelManager mgr = ImsMmTelManager.createForSubscriptionId(subId);
+                boolean wfcSetting = mgr.isVoWiFiSettingEnabled();
+                Rlog.d(LOG_TAG, "sendMessage wfcSetting=" + wfcSetting);
+                if (!wfcSetting) return false;
+            }
+            if (mDelay == UNINITIALIZED_DELAY_VALUE
+                    || !isPhoneRegisteredForWifiCalling()
+                    || (getEmergencyNotificationPreference()
+                            && !"vodafone".equals(getEmergencyDialogType()))) {
                 return false;
             }
             return true;
@@ -610,6 +621,9 @@ public class CarrierServiceStateTracker extends Handler {
         public Notification.Builder getNotificationBuilder() {
             Intent notifyIntent = new Intent(TelephonyIntents.ACTION_VOWIFI_ENABLED);
             notifyIntent.putExtra(PhoneConstants.PHONE_KEY, mPhone.getPhoneId());
+            final String showDialogType = getEmergencyDialogType();
+            Rlog.d(LOG_TAG, "getNotificationBuilder showDialogType=" + showDialogType);
+            notifyIntent.putExtra("TYPE", showDialogType);
             notifyIntent.setComponent(new ComponentName(EMERGENCY_NOTIFICATION_PACKAGE,
                     EMERGENCY_NOTIFICATION_ACTIVITY));
             // Set the Activity to start in a new, empty task
@@ -623,7 +637,7 @@ public class CarrierServiceStateTracker extends Handler {
             CharSequence details = mContext.getText(
                     com.android.internal.R.string.EmergencyCallWarningSummary);
             boolean isCancellable = (mDelay == UNINITIALIZED_DELAY_VALUE) ? true : false;
-            return new Notification.Builder(mContext)
+            Notification.Builder builder = new Notification.Builder(mContext)
                     .setAutoCancel(isCancellable)
                     .setOngoing(true)
                     .setContentTitle(title)
@@ -631,8 +645,11 @@ public class CarrierServiceStateTracker extends Handler {
                     .setContentText(details)
                     .setFlag(Notification.FLAG_NO_CLEAR, true)
                     .setChannel(NotificationChannelController.CHANNEL_ID_WFC)
-                    .setVisibility(Notification.VISIBILITY_PUBLIC)
-                    .setContentIntent(emergencyIntent);
+                    .setVisibility(Notification.VISIBILITY_PUBLIC);
+            if (!"vodafone".equals(showDialogType)) {
+                builder.setContentIntent(emergencyIntent);
+            }
+            return builder;
         }
     }
 
@@ -647,8 +664,23 @@ public class CarrierServiceStateTracker extends Handler {
             boolean wfcSetting = false;
             int subId = mPhone.getSubId();
             ImsMmTelManager mgr = ImsMmTelManager.createForSubscriptionId(subId);
+            final String showDialogType = getEmergencyDialogType();
             wfcSetting = mgr.isVoWiFiSettingEnabled();
-            if (!wfcSetting) {
+            if ("vodafone".equals(showDialogType)) {
+                if (wfcSetting && !getEmergencyNotificationPreference()) {
+                    Intent notifyIntent = new Intent(TelephonyIntents.ACTION_VOWIFI_ENABLED);
+                    notifyIntent.putExtra(PhoneConstants.PHONE_KEY, mPhone.getPhoneId());
+                    notifyIntent.putExtra("TYPE", showDialogType);
+                    notifyIntent.setComponent(
+                            new ComponentName(
+                                    EMERGENCY_NOTIFICATION_PACKAGE,
+                                    EMERGENCY_NOTIFICATION_ACTIVITY));
+                    // Set the Activity to start in a new, empty task
+                    notifyIntent.setFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    mPhone.getContext().startActivity(notifyIntent);
+                }
+            } else if (!wfcSetting) {
                 // Reset Do not show again preference if user disables WFC setting
                 // so that notification shows up again when WFC is re-enabled
                 resetEmergencyNotificationPreference();
