@@ -1490,8 +1490,10 @@ public class SubscriptionController extends ISub.Stub {
                             if (!isSubscriptionForRemoteSim(subscriptionType)) {
                                 if (!SubscriptionManager.isValidSubscriptionId(defaultSubId)
                                         || subIdCountMax == 1) {
-                                    logdl("setting default fallback subid to " + subId);
-                                    setDefaultFallbackSubId(subId, subscriptionType);
+                                    if (!(isDualSim() && slotIndex == 1)) {
+                                        logdl("setting default fallback subid to " + subId);
+                                        setDefaultFallbackSubId(subId, subscriptionType);
+                                    }
                                 }
                                 // If single sim device, set this subscription as the default for
                                 // everything
@@ -1567,6 +1569,12 @@ public class SubscriptionController extends ISub.Stub {
             Binder.restoreCallingIdentity(identity);
         }
         return 0;
+    }
+
+    private boolean isDualSim() {
+        UiccCard uiccCard_1 = UiccController.getInstance().getUiccCardForPhone(0);
+        UiccCard uiccCard_2 = UiccController.getInstance().getUiccCardForPhone(1);
+        return uiccCard_1 != null && uiccCard_2 != null;
     }
 
     private void updateDefaultSubIdsIfNeeded(int newDefault, int subscriptionType) {
