@@ -23,6 +23,7 @@ import android.compat.annotation.UnsupportedAppUsage;
 import android.content.Context;
 import android.os.Build;
 import android.os.SystemProperties;
+import android.telephony.TelephonyManager;
 import android.text.TextUtils;
 import android.timezone.TelephonyLookup;
 import android.timezone.TelephonyNetwork;
@@ -284,6 +285,15 @@ public final class MccTable {
 
         if (!TextUtils.isEmpty(mccmnc)) {
             int mccInt;
+
+            String defaultMccMnc = TelephonyManager.getDefault().getSimOperatorNumeric();
+            Rlog.d(LOG_TAG, "updateMccMncConfiguration defaultMccMnc=" + defaultMccMnc);
+            // Update mccmnc only for default subscription in case of MultiSim.
+            if (!defaultMccMnc.equals(mccmnc)) {
+                Rlog.d(LOG_TAG, "Not a Default subscription, ignoring mccmnc config update.");
+                return;
+            }
+
             try {
                 mccInt = Integer.parseInt(mccmnc.substring(0, 3));
             } catch (NumberFormatException | StringIndexOutOfBoundsException ex) {
