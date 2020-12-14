@@ -766,6 +766,9 @@ public class ImsPhone extends ImsPhoneBase {
                 if (call.getState() != ImsPhoneCall.State.IDLE) {
                     if (DBG) logd("MmiCode 1: hangup foreground");
                     mCT.hangup(call);
+                } else if (getBackgroundCall().getState() == ImsPhoneCall.State.HOLDING) {
+                    if (DBG) logd("MmiCode 1: unhold held call");
+                    mCT.unholdHeldCall();
                 } else {
                     if (DBG) logd("MmiCode 1: holdActiveCallForWaitingCall");
                     mCT.holdActiveCallForWaitingCall();
