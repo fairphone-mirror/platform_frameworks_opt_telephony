@@ -89,6 +89,8 @@ import android.telephony.ims.stub.ImsRegistrationImplBase;
 import android.text.TextUtils;
 import android.util.EventLog;
 import android.util.LocalLog;
+import android.util.Log;
+import android.util.Log;
 import android.util.Pair;
 import android.util.SparseArray;
 import android.util.SparseBooleanArray;
@@ -2447,6 +2449,9 @@ public class ServiceStateTracker extends Handler {
             case EVENT_POLL_STATE_OPERATOR: {
                 if (mPhone.isPhoneTypeGsm()) {
                     String opNames[] = (String[]) ar.result;
+                    log("ServiceStateTracker opNames[0] = " +opNames[0]+
+                            ",opNames[1] =  " + opNames[1]);
+
 
                     if (opNames != null && opNames.length >= 3) {
                         mNewSS.setOperatorAlphaLongRaw(opNames[0]);
@@ -3062,7 +3067,10 @@ public class ServiceStateTracker extends Handler {
             //    EXTRA_SHOW_SPN = depending on IccRecords rule and radio/IMS state
             //    EXTRA_SPN = spn
             //    EXTRA_DATA_SPN = dataSpn
+
+
             spn = getServiceProviderName();
+
             dataSpn = spn;
             showSpn = !noService && !TextUtils.isEmpty(spn)
                     && ((rule & CARRIER_NAME_DISPLAY_BITMASK_SHOW_SPN)
