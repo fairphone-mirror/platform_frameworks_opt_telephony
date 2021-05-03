@@ -311,41 +311,49 @@ public class RuimRecords extends IccRecords {
                 setServiceProviderName("");
                 return;
             }
-            try {
-                switch (encoding) {
-                case UserData.ENCODING_OCTET:
-                case UserData.ENCODING_LATIN:
-                    setServiceProviderName(new String(spnData, 0, numBytes, "ISO-8859-1"));
-                    break;
-                case UserData.ENCODING_IA5:
-                case UserData.ENCODING_GSM_7BIT_ALPHABET:
-                    setServiceProviderName(
-                            GsmAlphabet.gsm7BitPackedToString(spnData, 0, (numBytes*8)/7));
-                    break;
-                case UserData.ENCODING_7BIT_ASCII:
-                    String spn = new String(spnData, 0, numBytes, "US-ASCII");
-                    // To address issues with incorrect encoding scheme
-                    // programmed in some commercial CSIM cards, the decoded
-                    // SPN is checked to have characters in printable ASCII
-                    // range. If not, they are decoded with
-                    // ENCODING_GSM_7BIT_ALPHABET scheme.
-                    if (isPrintableAsciiOnly(spn)) {
-                        setServiceProviderName(spn);
-                    } else {
-                        if (DBG) log("Some corruption in SPN decoding = " + spn);
-                        if (DBG) log("Using ENCODING_GSM_7BIT_ALPHABET scheme...");
-                        setServiceProviderName(
-                                GsmAlphabet.gsm7BitPackedToString(spnData, 0, (numBytes * 8) / 7));
+            // Ruim card spn override
+            String carrier = getRUIMOperatorNumeric();
+            if (mSpnOverride.containsCarrier(carrier)) {
+                setServiceProviderName(mSpnOverride.getSpn(carrier));
+            } else {
+                try {
+                    switch (encoding) {
+                        case UserData.ENCODING_OCTET:
+                        case UserData.ENCODING_LATIN:
+                            setServiceProviderName(new String(spnData, 0, numBytes, "ISO-8859-1"));
+                            break;
+                        case UserData.ENCODING_IA5:
+                        case UserData.ENCODING_GSM_7BIT_ALPHABET:
+                            setServiceProviderName(
+                                    GsmAlphabet.gsm7BitPackedToString(spnData, 0,
+                                            (numBytes * 8) / 7));
+                            break;
+                        case UserData.ENCODING_7BIT_ASCII:
+                            String spn = new String(spnData, 0, numBytes, "US-ASCII");
+                            // To address issues with incorrect encoding scheme
+                            // programmed in some commercial CSIM cards, the decoded
+                            // SPN is checked to have characters in printable ASCII
+                            // range. If not, they are decoded with
+                            // ENCODING_GSM_7BIT_ALPHABET scheme.
+                            if (isPrintableAsciiOnly(spn)) {
+                                setServiceProviderName(spn);
+                            } else {
+                                if (DBG) log("Some corruption in SPN decoding = " + spn);
+                                if (DBG) log("Using ENCODING_GSM_7BIT_ALPHABET scheme...");
+                                setServiceProviderName(
+                                        GsmAlphabet.gsm7BitPackedToString(spnData, 0,
+                                                (numBytes * 8) / 7));
+                            }
+                            break;
+                        case UserData.ENCODING_UNICODE_16:
+                            setServiceProviderName(new String(spnData, 0, numBytes, "utf-16"));
+                            break;
+                        default:
+                            log("SPN encoding not supported");
                     }
-                break;
-                case UserData.ENCODING_UNICODE_16:
-                    setServiceProviderName(new String(spnData, 0, numBytes, "utf-16"));
-                    break;
-                default:
-                    log("SPN encoding not supported");
+                } catch (Exception e) {
+                    log("spn decode error: " + e);
                 }
-            } catch(Exception e) {
-                log("spn decode error: " + e);
             }
             if (DBG) log("spn=" + getServiceProviderName());
             if (DBG) log("spnCondition=" + mCsimSpnDisplayCondition);
