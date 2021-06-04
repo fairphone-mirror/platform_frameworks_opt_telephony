@@ -804,7 +804,7 @@ public abstract class IccRecords extends Handler implements IccConstants {
         String carrier = getOperatorNumeric();
         if (mSpnOverride.containsCarrier(carrier) && spn != null) {
             spn = mSpnOverride.getSpn(carrier);
-            log( " Spn Override by config,spn = " +spn);
+            log( " Spn Override by config,spn = " +spn+" carrier = "+carrier);
         }
         if (!TextUtils.equals(mSpn, spn)) {
             mSpn = spn != null ? spn.trim() : null;
