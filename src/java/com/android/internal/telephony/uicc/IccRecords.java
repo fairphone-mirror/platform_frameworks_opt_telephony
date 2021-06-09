@@ -28,6 +28,7 @@ import android.os.SystemClock;
 import android.telephony.SubscriptionInfo;
 import android.telephony.TelephonyManager;
 import android.text.TextUtils;
+import android.util.Log;
 import android.util.Pair;
 
 import com.android.internal.annotations.VisibleForTesting;
@@ -165,6 +166,9 @@ public abstract class IccRecords extends Handler implements IccConstants {
 
     CarrierTestOverride mCarrierTestOverride;
 
+
+    SpnOverride mSpnOverride;
+
     //Arbitrary offset for the Handler
     protected static final int HANDLER_ACTION_BASE = 0x12E500;
     protected static final int HANDLER_ACTION_NONE = HANDLER_ACTION_BASE + 0;
@@ -286,6 +290,7 @@ public abstract class IccRecords extends Handler implements IccConstants {
         mContext = c;
         mCi = ci;
         mFh = app.getIccFileHandler();
+        mSpnOverride = new SpnOverride();
         mParentApp = app;
         mTelephonyManager = (TelephonyManager) mContext.getSystemService(
                 Context.TELEPHONY_SERVICE);
@@ -403,6 +408,7 @@ public abstract class IccRecords extends Handler implements IccConstants {
         }
         return mIccId;
     }
+
 
     /**
      * Returns the full ICC ID including hex digits.
@@ -772,6 +778,11 @@ public abstract class IccRecords extends Handler implements IccConstants {
     }
 
     protected void setServiceProviderName(String spn) {
+        String carrier = getOperatorNumeric();
+        if (mSpnOverride.containsCarrier(carrier) && spn != null) {
+            spn = mSpnOverride.getSpn(carrier);
+            log( " Spn Override by config,spn = " +spn+" carrier = "+carrier);
+        }
         if (!TextUtils.equals(mSpn, spn)) {
             mSpn = spn != null ? spn.trim() : null;
             mSpnUpdatedRegistrants.notifyRegistrants();
