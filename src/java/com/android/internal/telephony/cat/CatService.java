@@ -52,7 +52,9 @@ import com.android.internal.telephony.uicc.UiccProfile;
 import java.io.ByteArrayOutputStream;
 import java.util.List;
 import java.util.Locale;
-
+//add by qingyang.yi 2016.6.22 PR:1137553 add for Browser termination EVENT
+import static  com.android.internal.telephony.cat.CatCmdMessage.SetupEventListConstants.*;
+//add end qingyang.yi
 class RilMessage {
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     int mId;
@@ -359,6 +361,9 @@ public class CatService extends Handler implements AppInterface {
                  * Language Selection.  */
                 case IDLE_SCREEN_AVAILABLE_EVENT:
                 case LANGUAGE_SELECTION_EVENT:
+                //add by qingyang.yi 2016.6.21 PR:1137553 add for Browser termination EVENT
+                case BROWSER_TERMINATION_EVENT:
+                //add end by qingyang.yi
                 case USER_ACTIVITY_EVENT:
                     break;
                 default:
@@ -732,7 +737,9 @@ public class CatService extends Handler implements AppInterface {
             byte[] additionalInfo, boolean oneShot) {
 
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
-
+        //add by qingyang.yi 2016.6.21 PR:1137553 add for Browser termination EVENT
+        int infoLen = 0;
+        //add end by qingyang.yi
         // tag
         int tag = BerTlv.BER_EVENT_DOWNLOAD_TAG;
         buf.write(tag);
@@ -775,18 +782,32 @@ public class CatService extends Handler implements AppInterface {
                 buf.write(tag);
                 // Language length should be 2 byte
                 buf.write(0x02);
+                //add by qingyang.yi 2016.6.21 PR:1137553 add for Browser termination EVENT
+                infoLen = 2;
+                //add end by qingyang.yi
                 break;
             case USER_ACTIVITY_EVENT:
                 break;
+            //add by qingyang.yi 2016.6.21 PR:1137553 add for Browser termination EVENT
+            case BROWSER_TERMINATION_EVENT:
+                CatLog.d(sInstance, " Sending Browser termination event download to ICC");
+                buf.write(tag);
+                // Browser Termination length should be 1 byte
+                buf.write(0x01);
+                infoLen = 1;
+                break;
+            //end
             default:
                 break;
         }
 
         // additional information
         if (additionalInfo != null) {
-            for (byte b : additionalInfo) {
-                buf.write(b);
+            //add by qingyang.yi 2016.6.21 PR:1137553 add for Browser termination EVENT
+            for (int pos = 0; pos < infoLen; pos++) {
+                buf.write(additionalInfo[pos]);
             }
+            //end
         }
 
         byte[] rawData = buf.toByteArray();
