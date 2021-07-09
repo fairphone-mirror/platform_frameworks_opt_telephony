@@ -18,8 +18,10 @@ package com.android.internal.telephony;
 
 import static android.os.PowerWhitelistManager.REASON_EVENT_MMS;
 import static android.os.PowerWhitelistManager.TEMPORARY_ALLOWLIST_TYPE_FOREGROUND_SERVICE_ALLOWED;
-
+import static com.google.android.mms.pdu.PduHeaders.MESSAGE_TYPE_DELIVERY_IND;
 import static com.google.android.mms.pdu.PduHeaders.MESSAGE_TYPE_NOTIFICATION_IND;
+import static com.google.android.mms.pdu.PduHeaders.MESSAGE_TYPE_READ_ORIG_IND;
+import static com.google.android.mms.pdu.PduHeaders.MESSAGE_TYPE_RETRIEVE_CONF;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -37,11 +39,13 @@ import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.PersistableBundle;
 import android.os.PowerWhitelistManager;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.provider.Telephony.Sms.Intents;
+import android.telephony.CarrierConfigManager;
 import android.telephony.SmsManager;
 import android.telephony.SubscriptionManager;
 import android.text.TextUtils;
@@ -51,6 +55,7 @@ import com.android.internal.telephony.uicc.IccUtils;
 import com.android.internal.telephony.util.TelephonyUtils;
 import com.android.telephony.Rlog;
 
+import com.google.android.mms.pdu.EncodedStringValue;
 import com.google.android.mms.pdu.GenericPdu;
 import com.google.android.mms.pdu.NotificationInd;
 import com.google.android.mms.pdu.PduParser;
@@ -324,6 +329,78 @@ public class WapPushOverSms implements ServiceConnection {
     }
 
     /**
+     * Dispatches anonymous mms
+     *
+     * @param Context context
+     * @param mimeType minetype for pdu
+     * @param Object  pdu object
+     * @return a boolean dispatchanonymousmms for true
+     */
+    private boolean dispatchAnonymousMms(Context context, String mimeType, Object obj) {
+        GenericPdu pdu = (GenericPdu) obj;
+        Rlog.i(TAG, "mimeType: " + mimeType + " pdu=" + pdu);
+        if (pdu == null) {
+            return true;
+        }
+        if (!WspTypeDecoder.CONTENT_TYPE_B_MMS.equals(mimeType)) {
+            return true;
+        }
+        int type = pdu.getMessageType();
+        Rlog.i(TAG, "dispatchAnonymousMms type=" + type);
+        if ((type == MESSAGE_TYPE_NOTIFICATION_IND) || (type == MESSAGE_TYPE_RETRIEVE_CONF)) {
+            Rlog.i(TAG, "dispatchAnonymousMms pdu.getFrom()=" + pdu.getFrom() + " end");
+            if (pdu.getFrom() == null) {
+                Rlog.i(TAG, "Mms sender is null");
+                return false;
+            }
+            EncodedStringValue v = pdu.getFrom();
+            final String number = v.getString();
+            if (TextUtils.isEmpty(number)) {
+                Rlog.i(TAG, "Mms tonumber is empty");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Dispatches Advertisement mms
+     *
+     * @param Context context
+     * @param mimeType minetype for pdu
+     * @param Object  pdu object
+     * @return a boolean dispatchAdvertisementMms for true
+     */
+    private boolean dispatchAdvertisementMms(Context context, String mimeType, Object obj) {
+        Rlog.i(TAG, "mimeType: " + mimeType);
+        if (!WspTypeDecoder.CONTENT_TYPE_B_MMS.equals(mimeType)) {
+            return true;
+        }
+        try {
+            GenericPdu parsedPdu = (GenericPdu) obj;
+            if(parsedPdu != null && parsedPdu.getMessageType() == MESSAGE_TYPE_NOTIFICATION_IND) {
+                NotificationInd ind = (NotificationInd) obj;
+                if (ind != null) {
+                    int type = ind.getMessageType();
+                    Rlog.i(TAG, "dispatchAdvertismentMms: type = " + type);
+                    String messageClass = new String(ind.getMessageClass());
+                    Rlog.i(TAG, "messageClass: " + messageClass);
+                    if (type == MESSAGE_TYPE_NOTIFICATION_IND) {
+                        if ("advertisement".equals(messageClass)) {
+                            Rlog.i(TAG, "Mms is advertisement");
+                            return false;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ee) {
+            ee.printStackTrace();
+            return true;
+        }
+        return true;
+    }
+
+    /**
      * Dispatches inbound messages that are in the WAP PDU format. See
      * wap-230-wsp-20010705-a section 8 for details on the WAP PDU format.
      *
@@ -339,6 +416,25 @@ public class WapPushOverSms implements ServiceConnection {
         DecodedResult result = decodeWapPdu(pdu, handler);
         if (result.statusCode != Activity.RESULT_OK) {
             return result.statusCode;
+        }
+
+        CarrierConfigManager mCCManager = (CarrierConfigManager) mContext.getSystemService(
+                Context.CARRIER_CONFIG_SERVICE);
+        if (mCCManager!=null) {
+            PersistableBundle config = mCCManager.getConfigForSubId(result.subId);
+            boolean toReceivedAnonymousMms = config == null ? true :
+                    config.getBoolean(CarrierConfigManager.KEY_CONFIG_MMS_ANONYMOUS_ENABLE);
+            boolean toReceivedAdvertisementMms = config == null ? true :
+                    config.getBoolean(CarrierConfigManager.KEY_CONFIG_MMS_ADVERTISMENT_ENABLE);
+            Rlog.i(TAG, "dispatchWapPdu toReceivedAnonymousMms=" + toReceivedAnonymousMms + " toReceivedAdvertisementMms=" + toReceivedAdvertisementMms);
+            if (!toReceivedAnonymousMms && !dispatchAnonymousMms(mContext, result.mimeType, result.parsedPdu)){
+                Rlog.i(TAG, "Discarded Anonymous Mms");
+                return Activity.RESULT_CANCELED;
+            }
+            if (!toReceivedAdvertisementMms && !dispatchAdvertisementMms(mContext, result.mimeType, result.parsedPdu)) {
+                Rlog.i(TAG, "Discarded Advertisement Mms");
+                return Activity.RESULT_CANCELED;
+            }
         }
 
         /**
