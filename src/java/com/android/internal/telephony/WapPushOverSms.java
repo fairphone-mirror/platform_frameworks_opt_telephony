@@ -51,9 +51,17 @@ import com.android.telephony.Rlog;
 import com.google.android.mms.pdu.GenericPdu;
 import com.google.android.mms.pdu.NotificationInd;
 import com.google.android.mms.pdu.PduParser;
+import com.google.android.mms.pdu.EncodedStringValue;
 
 import java.util.HashMap;
 import java.util.List;
+import android.telephony.CarrierConfigManager;
+import android.os.PersistableBundle;
+
+import static com.google.android.mms.pdu.PduHeaders.MESSAGE_TYPE_DELIVERY_IND;
+import static com.google.android.mms.pdu.PduHeaders.MESSAGE_TYPE_NOTIFICATION_IND;
+import static com.google.android.mms.pdu.PduHeaders.MESSAGE_TYPE_READ_ORIG_IND;
+import static com.google.android.mms.pdu.PduHeaders.MESSAGE_TYPE_RETRIEVE_CONF;
 
 /**
  * WAP push handler class.
@@ -306,6 +314,80 @@ public class WapPushOverSms implements ServiceConnection {
         return result;
     }
 
+    /** add by T2M.zhangrenjie for FP4-1362 begin  */
+    /**
+     * Dispatches anonymous mms
+     *
+     * @param Context context
+     * @param mimeType minetype for pdu
+     * @param Object  pdu object
+     * @return a boolean dispatchanonymousmms for true
+     */
+    private boolean dispatchAnonymousMms(Context context, String mimeType, Object obj) {
+
+        GenericPdu pdu = (GenericPdu) obj;
+        Rlog.i(TAG, "mimeType: " + mimeType+" pdu="+pdu);
+        if (pdu != null) {
+            int type = pdu.getMessageType();
+            Rlog.i(TAG, "dispatchAnonymousMms type="+type);
+            if (WspTypeDecoder.CONTENT_TYPE_B_MMS.equals(mimeType)) {
+                if ((type == MESSAGE_TYPE_NOTIFICATION_IND) || (type == MESSAGE_TYPE_RETRIEVE_CONF)) {
+                    Rlog.i(TAG, "dispatchAnonymousMms pdu.getFrom()="+pdu.getFrom()+" end");
+                    if (pdu.getFrom() == null) {
+                        Rlog.i(TAG, "Mms sender is null");
+                        return false;
+                    } else {
+                        EncodedStringValue v = pdu.getFrom();
+                        final String number = v.getString();
+                        if (TextUtils.isEmpty(number)) {
+                            Rlog.i(TAG, "Mms tonumber is empty");
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+        return true;
+    }
+    /**
+     * Dispatches Advertisement mms
+     *
+     * @param Context context
+     * @param mimeType minetype for pdu
+     * @param Object  pdu object
+     * @return a boolean dispatchAdvertisementMms for true
+     */
+    private boolean dispatchAdvertisementMms(Context context, String mimeType, Object obj) {
+        Rlog.i(TAG, "mimeType: " + mimeType);
+        if (!WspTypeDecoder.CONTENT_TYPE_B_MMS.equals(mimeType)) {
+            return true;
+        }
+        try {
+            GenericPdu parsedPdu = (GenericPdu) obj;
+            if(parsedPdu != null && parsedPdu.getMessageType() == MESSAGE_TYPE_NOTIFICATION_IND) {
+                NotificationInd ind = (NotificationInd) obj;
+                if (ind != null) {
+                    int type = ind.getMessageType();
+                    Rlog.i(TAG, "dispatchAdvertismentMms: type = " + type);
+                    String messageClass = new String(ind.getMessageClass());
+                    Rlog.i(TAG, "messageClass: " + messageClass);
+                    if (type == MESSAGE_TYPE_NOTIFICATION_IND) {
+                        if ("advertisement".equals(messageClass)) {
+                            Rlog.i(TAG, "Mms is advertisement");
+                            return false;
+                        }
+                    }
+                }
+            }
+        }catch (Exception ee){
+            ee.printStackTrace();
+            return true;
+        }
+        return true;
+    }
+
+    /** add by T2M.zhangrenjie for FP4-1362 end  */
+
     /**
      * Dispatches inbound messages that are in the WAP PDU format. See
      * wap-230-wsp-20010705-a section 8 for details on the WAP PDU format.
@@ -322,6 +404,27 @@ public class WapPushOverSms implements ServiceConnection {
         if (result.statusCode != Activity.RESULT_OK) {
             return result.statusCode;
         }
+
+        /** add by T2M.zhangrenjie for FP4-1362 begin  */
+        CarrierConfigManager mCCManager = (CarrierConfigManager) mContext.getSystemService(
+                Context.CARRIER_CONFIG_SERVICE);
+        if (mCCManager!=null) {
+            PersistableBundle config = mCCManager.getConfigForSubId(result.subId);
+            boolean toReceivedAnonymousMms = config == null ? true :
+                    config.getBoolean(CarrierConfigManager.KEY_CONFIG_MMS_ANONYMOUS_ENABLE);
+            boolean toReceivedAdvertisementMms = config == null ? true :
+                    config.getBoolean(CarrierConfigManager.KEY_CONFIG_MMS_ADVERTISMENT_ENABLE);
+            Rlog.i(TAG, "dispatchWapPdu toReceivedAnonymousMms="+toReceivedAnonymousMms+" toReceivedAdvertisementMms="+toReceivedAdvertisementMms);
+            if (!toReceivedAnonymousMms&&!dispatchAnonymousMms(mContext, result.mimeType, result.parsedPdu)){
+                Rlog.i(TAG, "Discarded Anonymous Mms");
+                return Activity.RESULT_CANCELED;
+            }
+            if (!toReceivedAdvertisementMms&&!dispatchAdvertisementMms(mContext, result.mimeType, result.parsedPdu)) {
+                Rlog.i(TAG, "Discarded Advertisement Mms");
+                return Activity.RESULT_CANCELED;
+            }
+        }
+        /** add by T2M.zhangrenjie for FP4-1362 end  */
 
         /**
          * If the pdu has application ID, WapPushManager substitute the message
