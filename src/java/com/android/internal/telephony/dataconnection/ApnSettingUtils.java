@@ -104,14 +104,8 @@ public class ApnSettingUtils {
             if ((iccId != null) && iccidMatches(mvnoMatchData, iccId)) {
                 return true;
             }
-        //Add Begin by cheng-he for FP4-1186 on 2021/07/13
-        } else if (mvnoType.equalsIgnoreCase("pnn")) {
-            if ((r.getPnnHomeName() != null) &&
-                    r.getPnnHomeName().equalsIgnoreCase(mvnoMatchData)) {
-                return true;
-            }
         }
-        //Add End by cheng-he for FP4-1186 on 2021/07/13
+
         return false;
     }
 
