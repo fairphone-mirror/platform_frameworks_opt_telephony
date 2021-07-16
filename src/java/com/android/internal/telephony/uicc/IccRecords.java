@@ -774,6 +774,10 @@ public abstract class IccRecords extends Handler implements IccConstants {
         return mSpn;
     }
 
+    public String getSpn(int subId) {
+        return mTelephonyManager.getSimOperatorName(subId);
+    }
+
     protected void setServiceProviderName(String spn) {
         String carrier = getOperatorNumeric();
         if (carrier != null && !carrier.equals("")) {
