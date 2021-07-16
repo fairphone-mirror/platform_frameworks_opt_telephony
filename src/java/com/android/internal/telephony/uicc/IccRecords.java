@@ -23,11 +23,14 @@ import android.content.Context;
 import android.os.AsyncResult;
 import android.os.Handler;
 import android.os.Message;
+import android.os.PersistableBundle;
 import android.os.Registrant;
 import android.os.RegistrantList;
 import android.os.SystemClock;
 import android.telephony.CellIdentity;
+import android.telephony.CarrierConfigManager;
 import android.telephony.SubscriptionInfo;
+import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import android.text.TextUtils;
 import android.util.Log;
@@ -799,6 +802,12 @@ public abstract class IccRecords extends Handler implements IccConstants {
         }
         return mSpn;
     }
+
+    // add by T2M.dengxiangyu for FP4-1630 2021-07-09, SPN in SIM maybe NULL begin
+    public String getSpn(int subId) {
+        return mTelephonyManager.getSimOperatorName(subId);
+    }
+    // add by T2M.dengxiangyu for FP4-1630 2021-07-09, SPN in SIM maybe NULL end
 
     protected void setServiceProviderName(String spn) {
         String carrier = getOperatorNumeric();

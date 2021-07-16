@@ -37,12 +37,11 @@ public class ApnSettingUtils {
 
     private static final boolean DBG = false;
 
-
     //Add Begin by cheng-he for FP4-1186 on 2021/07/13
-    public static boolean mvnoMatches(IccRecords r, String mvnoType, String mvnoMatchData) {
+    public static boolean mvnoMatches(IccRecords r, String mvnoType, String mvnoMatchData, int subId) {
         if (mvnoType.equalsIgnoreCase("spn")) {
-            if ((r.getServiceProviderName() != null) &&
-                    r.getServiceProviderName().equalsIgnoreCase(mvnoMatchData)) {
+            if ((r.getSpn(subId) != null) &&
+                    r.getSpn(subId).equalsIgnoreCase(mvnoMatchData)) {
                 return true;
             }
         } else if (mvnoType.equalsIgnoreCase("imsi")) {
