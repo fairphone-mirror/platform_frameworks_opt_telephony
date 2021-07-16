@@ -81,9 +81,11 @@ public class ApnSettingUtils {
      * @param mvnoMatchData the MVNO match data
      * @return {@code true} if MVNO type and data match IccRecords, {@code false} otherwise.
      */
-    public static boolean mvnoMatches(IccRecords r, int mvnoType, String mvnoMatchData) {
+    public static boolean mvnoMatches(IccRecords r, int mvnoType, String mvnoMatchData, int subId) {
         if (mvnoType == ApnSetting.MVNO_TYPE_SPN) {
-            String spn = r.getServiceProviderNameWithBrandOverride();
+            // modify by T2M.dengxiangyu for FP4-1630 2021-07-16, get SPN from TelephonyManager
+            //String spn = r.getServiceProviderNameWithBrandOverride();
+            String spn = r.getSpn(subId);
             if ((spn != null) && spn.equalsIgnoreCase(mvnoMatchData)) {
                 return true;
             }
@@ -110,10 +112,10 @@ public class ApnSettingUtils {
     }
 
     //Add Begin by cheng-he for FP4-1186 on 2021/07/13
-    public static boolean mvnoMatches(IccRecords r, String mvnoType, String mvnoMatchData) {
+    public static boolean mvnoMatches(IccRecords r, String mvnoType, String mvnoMatchData, int subId) {
         if (mvnoType.equalsIgnoreCase("spn")) {
-            if ((r.getServiceProviderName() != null) &&
-                    r.getServiceProviderName().equalsIgnoreCase(mvnoMatchData)) {
+            if ((r.getSpn(subId) != null) &&
+                    r.getSpn(subId).equalsIgnoreCase(mvnoMatchData)) {
                 return true;
             }
         } else if (mvnoType.equalsIgnoreCase("imsi")) {
