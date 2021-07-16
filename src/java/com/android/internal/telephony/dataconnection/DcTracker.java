@@ -147,7 +147,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
-
+import com.android.internal.telephony.GlobalSettingsHelper;
 /**
  * {@hide}
  */
@@ -259,6 +259,10 @@ public class DcTracker extends Handler {
 
     private static final String INTENT_DATA_STALL_ALARM =
             "com.android.internal.telephony.data-stall";
+
+    private static final String INTENT_DATA_OFF = "com.android.internal.telephony.DATA_OFF";
+    private static final String INTENT_DATA_ON = "com.android.internal.telephony.DATA_ON";
+
     // Tag for tracking stale alarms
     private static final String INTENT_DATA_STALL_ALARM_EXTRA_TAG = "data_stall_alarm_extra_tag";
     private static final String INTENT_DATA_STALL_ALARM_EXTRA_TRANSPORT_TYPE =
@@ -423,11 +427,31 @@ public class DcTracker extends Handler {
                         sendEmptyMessage(DctConstants.EVENT_CARRIER_CONFIG_CHANGED);
                     }
                 }
+            } else if(action.equals(INTENT_DATA_OFF)){
+                if (DBG) log("djc received carrier config change INTENT_DATA_CLOSE");
+               // SystemProperties.set("mobile.data","0");
+                setUserDataEnabled(false);
+
+              
+            } else if(action.equals(INTENT_DATA_ON)){
+                if (DBG) log("djc received carrier config change INTENT_DATA_ON");
+              //  SystemProperties.set("mobile.data","1");
+                setUserDataEnabled(true);
             } else {
                 if (DBG) log("onReceive: Unknown action=" + action);
             }
         }
     };
+
+        public void setUserDataEnabled(boolean enable) {
+        AsyncResult ar = new AsyncResult(null,
+                new Pair<>(enable, DataEnabledSettings.REASON_USER_DATA_ENABLED), null);
+        //mDct.sendMessage(mDct.obtainMessage(DctConstants.EVENT_DATA_ENABLED_CHANGED, ar));
+        Message msg = obtainMessage(DctConstants.EVENT_DATA_ENABLED_CHANGED,ar);
+        //msg.arg1 = enable ? 1 : 0;
+        if (DBG) log("djc setDataEnabled: sendMessage: enable=" + enable);
+        sendMessage(msg);
+    }
 
     private final Runnable mPollNetStat = new Runnable() {
         @Override
@@ -774,6 +798,8 @@ public class DcTracker extends Handler {
         filter.addAction(CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED);
         filter.addAction(TelephonyManager.ACTION_SIM_CARD_STATE_CHANGED);
         filter.addAction(TelephonyManager.ACTION_SIM_APPLICATION_STATE_CHANGED);
+        filter.addAction(INTENT_DATA_OFF);
+        filter.addAction(INTENT_DATA_ON);
 
         mDataEnabledSettings = mPhone.getDataEnabledSettings();
 
@@ -4544,6 +4570,20 @@ public class DcTracker extends Handler {
         if (DBG) {
             log("onDataEnabledChanged: enable=" + enable + ", enabledChangedReason="
                     + enabledChangedReason);
+        }
+
+        if(mDataEnabledSettings.isProvisioning()){
+            if(enable == false){
+               Settings.Global.putInt(mResolver,
+                Settings.Global.DEVICE_PROVISIONING_MOBILE_DATA_ENABLED,
+                0);
+            }else{
+               Settings.Global.putInt(mResolver,
+                Settings.Global.DEVICE_PROVISIONING_MOBILE_DATA_ENABLED,
+                1);
+            }
+          GlobalSettingsHelper.setInt(mPhone.getContext(),
+                Settings.Global.MOBILE_DATA, mPhone.getSubId(), (enable ? 1 : 0));
         }
 
         if (enable) {
