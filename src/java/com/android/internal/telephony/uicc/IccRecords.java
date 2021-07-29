@@ -810,11 +810,16 @@ public abstract class IccRecords extends Handler implements IccConstants {
     // add by T2M.dengxiangyu for FP4-1630 2021-07-09, SPN in SIM maybe NULL end
 
     protected void setServiceProviderName(String spn) {
+        /* add by T2M.zhangrenjie for FP4-2009 begin */
         String carrier = getOperatorNumeric();
-        if (mSpnOverride.containsCarrier(carrier) && spn != null) {
-            spn = mSpnOverride.getSpn(carrier);
-            log( " Spn Override by config,spn = " +spn+" carrier = "+carrier);
+        if (carrier != null && !carrier.equals("")) {
+            if ((spn == null || spn.equals("")) && mSpnOverride.containsCarrier(carrier)) {
+                spn = mSpnOverride.getSpn(carrier);
+                log(" Spn Override by config,spn = " + spn + " carrier = " + carrier);
+            }
         }
+        /* add by T2M.zhangrenjie for FP4-2009 end */
+
         if (!TextUtils.equals(mSpn, spn)) {
             mSpn = spn != null ? spn.trim() : null;
             mSpnUpdatedRegistrants.notifyRegistrants();
