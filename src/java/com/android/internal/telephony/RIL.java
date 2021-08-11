@@ -2832,9 +2832,12 @@ public class RIL extends BaseCommands implements CommandsInterface {
                     mRILDefaultWorkSource);
 
             if (RILJ_LOGD) {
+                // modify by T2M.dengxiangyu for FP4-2260 2021-08-11
+                //riljLog(rr.serialString() + "> " + RILUtils.requestToString(rr.mRequest)
+                //        + " contents = " + (TelephonyUtils.IS_DEBUGGABLE
+                //        ? contents : RILUtils.convertToCensoredTerminalResponse(contents)));
                 riljLog(rr.serialString() + "> " + RILUtils.requestToString(rr.mRequest)
-                        + " contents = " + (TelephonyUtils.IS_DEBUGGABLE
-                        ? contents : RILUtils.convertToCensoredTerminalResponse(contents)));
+                        + " contents = " + RILUtils.convertToCensoredTerminalResponse(contents));
             }
 
             try {

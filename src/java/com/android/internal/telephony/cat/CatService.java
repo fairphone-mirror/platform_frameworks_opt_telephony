@@ -632,7 +632,7 @@ public class CatService extends Handler implements AppInterface {
         byte[] rawData = buf.toByteArray();
         String hexString = IccUtils.bytesToHexString(rawData);
         if (DBG) {
-            CatLog.d(this, "TERMINAL RESPONSE: " + hexString);
+            //CatLog.d(this, "TERMINAL RESPONSE: " + hexString);
         }
 
         mCmdIf.sendTerminalResponse(hexString, null);
