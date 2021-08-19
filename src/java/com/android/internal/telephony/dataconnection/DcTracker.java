@@ -3398,10 +3398,6 @@ public class DcTracker extends Handler {
 
         addEmergencyApnSetting();
 
-        // Begin added by Zhankeng.Zhang for [FPDB - 67] set esm_info_trans_flag = 0 for PLMN 20801 on 2021/07/31
-        addIaApnSettingForOperators();
-        // End added by Zhankeng.Zhang for [FPDB - 67] set esm_info_trans_flag = 0 for PLMN 20801 on 2021/07/31
-
         dedupeApnSettings();
 
         filterApnSettings();
@@ -4623,38 +4619,6 @@ public class DcTracker extends Handler {
             }
         }
     }
-
-    // Begin added by Zhankeng.Zhang for [FPDB-67] set esm_info_trans_flag = 0 for PLMN 20801 on 2021/07/31
-    /**
-     * Add the IA APN settings to APN settings list to set ESM flag 0.
-     */
-    protected void addIaApnSettingForOperators() {
-        String operatorNumeric = mPhone.getOperatorNumeric();
-        log("addIaApnSettingForOperators: set ia type apn operatorNumeric=" + operatorNumeric
-                + " subId=" + mPhone.getSubId());
-
-        boolean isEsmOff = false; 
-        int protocol = ApnSetting.PROTOCOL_IPV4V6;
-        if (!TextUtils.isEmpty(operatorNumeric) && operatorNumeric.equals(20801)) {
-            isEsmOff = true;
-            protocol = ApnSetting.getProtocolIntFromString("IPV6");
-        }
-        log("set ESM flag to 0: " + isEsmOff);
-
-        if (isEsmOff) {
-            //We did this to set the ESM information transfer flag to 0
-            ApnSetting iaApnSetting = ApnSetting.makeApnSetting(0, operatorNumeric, "IA", "",
-                null, 0, null, null, 0, "", "", RILConstants.SETUP_DATA_AUTH_NONE,
-                ApnSetting.TYPE_IA, protocol,
-                ApnSetting.PROTOCOL_IPV4V6, true, 0, 0, false, 0, 0, 0, 1500, 0, "");
-
-            if (!mAllApnSettings.contains(iaApnSetting)) {
-                mAllApnSettings.add(iaApnSetting);
-                log("Adding ia APN : " + iaApnSetting);
-            }
-        }
-    }
-    // End added by Zhankeng.Zhang for [FPDB-67] set esm_info_trans_flag = 0 for PLMN 20801 on 2021/07/31
 
     private void cleanUpConnectionsOnUpdatedApns(boolean detach, String reason) {
         if (DBG) log("cleanUpConnectionsOnUpdatedApns: detach=" + detach);
