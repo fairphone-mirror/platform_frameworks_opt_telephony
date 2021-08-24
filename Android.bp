@@ -58,6 +58,7 @@ java_library {
         "voip-common",
         "ims-common",
         "services",
+        "telephony-ext",
     ],
     static_libs: [
         "android.hardware.radio.config-V1.0-java-shallow",
