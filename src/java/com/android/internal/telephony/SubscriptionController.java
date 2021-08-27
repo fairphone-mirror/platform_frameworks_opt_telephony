@@ -126,7 +126,7 @@ import java.util.stream.Collectors;
 public class SubscriptionController extends ISub.Stub {
     static final String LOG_TAG = "SubscriptionController";
     static final protected boolean DBG = false;
-    static final protected boolean VDBG = Rlog.isLoggable(LOG_TAG, Log.VERBOSE);
+    static final protected boolean VDBG = true;
     static final boolean DBG_CACHE = false;
     private static final int DEPRECATED_SETTING = -1;
     private static final ParcelUuid INVALID_GROUP_UUID =
@@ -2054,7 +2054,7 @@ public class SubscriptionController extends ISub.Stub {
         // Now that all security checks passes, perform the operation as ourselves.
         final long identity = Binder.clearCallingIdentity();
         try {
-            if (!isActiveSubId(subId)) return 0;
+            if (!isActiveSubId(subId) && !checkEsim(subId)) return 0;
             List<SubscriptionInfo> allSubInfo = getSubInfo(null, null);
             // if there is no sub in the db, return 0 since subId does not exist in db
             if (allSubInfo == null || allSubInfo.isEmpty()) return 0;
@@ -2125,6 +2125,14 @@ public class SubscriptionController extends ISub.Stub {
         } finally {
             Binder.restoreCallingIdentity(identity);
         }
+    }
+
+    private boolean checkEsim(int subId){
+        SubscriptionInfo sub = getSubscriptionInfo(subId);
+        if (sub != null && sub.isEmbedded()) {
+            return true;
+        }
+        return false;
     }
 
     /**
