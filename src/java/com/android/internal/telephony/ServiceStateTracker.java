@@ -1266,6 +1266,9 @@ public class ServiceStateTracker extends Handler {
                         || mUiccApplcation.getState() != AppState.APPSTATE_READY) {
                     mIsSimReady = false;
                     updateSpnDisplay();
+
+                    // add by T2M.dengxiangyu for FP4-2723 2021-09-01
+                    setSignalStrengthDefaultValues();
                 }
                 break;
 
@@ -1390,7 +1393,6 @@ public class ServiceStateTracker extends Handler {
             case EVENT_GET_SIGNAL_STRENGTH:
                 // This callback is called when signal strength is polled
                 // all by itself
-
                 if (!(mCi.getRadioState() == TelephonyManager.RADIO_POWER_ON)) {
                     // Polling will continue when radio turns back on
                     return;
@@ -1464,7 +1466,6 @@ public class ServiceStateTracker extends Handler {
                 // The radio is telling us about signal strength changes
                 // we don't have to ask it
                 mDontPollSignalStrength = true;
-
                 onSignalStrengthResult(ar);
                 break;
 
@@ -5353,7 +5354,8 @@ public class ServiceStateTracker extends Handler {
         // Under power off, let's suppress valid signal strength report, which is
         // beneficial to avoid icon flickering.
         if ((ar.exception == null) && (ar.result != null)
-                && mSS.getState() != ServiceState.STATE_POWER_OFF) {
+                && mSS.getState() != ServiceState.STATE_POWER_OFF
+                && mIsSimReady) {
             mSignalStrength = (SignalStrength) ar.result;
 
             PersistableBundle config = getCarrierConfig();
