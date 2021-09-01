@@ -1231,6 +1231,9 @@ public class ServiceStateTracker extends Handler {
                         || mUiccApplcation.getState() != AppState.APPSTATE_READY) {
                     mIsSimReady = false;
                     updateSpnDisplay();
+
+                    // add by T2M.dengxiangyu for FP4-2723 2021-09-01
+                    setSignalStrengthDefaultValues();
                 }
                 break;
 
@@ -2999,10 +3002,7 @@ public class ServiceStateTracker extends Handler {
             //    EXTRA_SHOW_SPN = depending on IccRecords rule and radio/IMS state
             //    EXTRA_SPN = spn
             //    EXTRA_DATA_SPN = dataSpn
-
-
             spn = getServiceProviderName();
-
             dataSpn = spn;
             showSpn = !noService && !TextUtils.isEmpty(spn)
                     && ((rule & CARRIER_NAME_DISPLAY_BITMASK_SHOW_SPN)
