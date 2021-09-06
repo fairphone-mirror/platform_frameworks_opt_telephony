@@ -1266,9 +1266,6 @@ public class ServiceStateTracker extends Handler {
                         || mUiccApplcation.getState() != AppState.APPSTATE_READY) {
                     mIsSimReady = false;
                     updateSpnDisplay();
-
-                    // add by T2M.dengxiangyu for FP4-2723 2021-09-01
-                    setSignalStrengthDefaultValues();
                 }
                 break;
 
@@ -3788,6 +3785,11 @@ public class ServiceStateTracker extends Handler {
 
         if (hasDeregistered) {
             mNetworkDetachedRegistrants.notifyRegistrants();
+            // add by T2M.dengxiangyu for FP4-2723 2021-09-06 begin
+            log("deregistered, reset and notify signal strength");
+            setSignalStrengthDefaultValues();
+            notifySignalStrength();
+            // add by T2M.dengxiangyu for FP4-2723 2021-09-06 end
         }
 
         if (hasCssIndicatorChanged) {
@@ -5354,8 +5356,7 @@ public class ServiceStateTracker extends Handler {
         // Under power off, let's suppress valid signal strength report, which is
         // beneficial to avoid icon flickering.
         if ((ar.exception == null) && (ar.result != null)
-                && mSS.getState() != ServiceState.STATE_POWER_OFF
-                && mIsSimReady) {
+                && mSS.getState() != ServiceState.STATE_POWER_OFF) {
             mSignalStrength = (SignalStrength) ar.result;
 
             PersistableBundle config = getCarrierConfig();
