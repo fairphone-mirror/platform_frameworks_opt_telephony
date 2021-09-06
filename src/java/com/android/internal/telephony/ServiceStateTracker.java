@@ -3733,6 +3733,9 @@ public class ServiceStateTracker extends Handler {
         if (hasDeregistered) {
             mNetworkDetachedRegistrants.notifyRegistrants();
             mNitzState.handleNetworkUnavailable();
+            log("deregistered, reset and notify signal strength");
+            mPhone.getSignalStrengthController().setSignalStrengthDefaultValues();
+            mPhone.getSignalStrengthController().notifySignalStrength();
         }
 
         if (hasCssIndicatorChanged) {
