@@ -1231,9 +1231,6 @@ public class ServiceStateTracker extends Handler {
                         || mUiccApplcation.getState() != AppState.APPSTATE_READY) {
                     mIsSimReady = false;
                     updateSpnDisplay();
-
-                    // add by T2M.dengxiangyu for FP4-2723 2021-09-01
-                    setSignalStrengthDefaultValues();
                 }
                 break;
 
@@ -3759,6 +3756,11 @@ public class ServiceStateTracker extends Handler {
         if (hasDeregistered) {
             mNetworkDetachedRegistrants.notifyRegistrants();
             mNitzState.handleNetworkUnavailable();
+            // add by T2M.dengxiangyu for FP4-2723 2021-09-06 begin
+            log("deregistered, reset and notify signal strength");
+            setSignalStrengthDefaultValues();
+            notifySignalStrength();
+            // add by T2M.dengxiangyu for FP4-2723 2021-09-06 end
         }
 
         if (hasCssIndicatorChanged) {
