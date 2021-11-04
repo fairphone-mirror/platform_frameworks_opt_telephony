@@ -1795,7 +1795,7 @@ public class ServiceStateTracker extends Handler {
         if (dataSpecificStates != null) {
             PersistableBundle bundle = getCarrierConfig();
 
-            int nrIconModel = bundle.getInt(KEY_CARRIER_NR_ICON_MODEL_INT, 3);
+            int nrIconModel = bundle.getInt(KEY_CARRIER_NR_ICON_MODEL_INT, 4);
 
             boolean isEnDCAvailable = isEnDcAvailable != 0;
 
@@ -1875,7 +1875,7 @@ public class ServiceStateTracker extends Handler {
         }
 
         List<PhysicalChannelConfig> configs = new CopyOnWriteArrayList(getPhysicalChannelConfigList());
-        log("updateTctNrStateFromPhysicalChannelConfigs: configs = " + configs);
+        log("updateNrStateFromPhysicalChannelConfigs: configs = " + configs);
 
         boolean hasNrSecondaryServingCell = false;
         for (PhysicalChannelConfig config : configs) {
@@ -2281,6 +2281,8 @@ public class ServiceStateTracker extends Handler {
                             + ", mDefaultRoamingIndicator= " + mDefaultRoamingIndicator);
                 }
             }
+
+            processT2mNRRegistrationInfo(false);//[FEATURE]-Add-1 line by shaopan.tang 2021-10-11 5G icon display
             pollStateDone();
         }
 
