@@ -1390,6 +1390,10 @@ public class DcTracker extends Handler {
         boolean radioStateFromCarrier = mPhone.getServiceStateTracker().getPowerStateFromCarrier();
         // TODO: Remove this hack added by ag/641832.
         int dataRat = getDataRat();
+        //Begin added by Xijun.Zhang,11/09/2021,FP4-3206
+        log("dataRat: " + dataRat + "mTransportType:" +mTransportType);
+        boolean isVoWiFi = TelephonyManager.getDefault().isWifiCallingAvailable();
+        //End added by Xijun.Zhang,11/09/2021,FP4-3206
         if (dataRat == ServiceState.RIL_RADIO_TECHNOLOGY_IWLAN) {
             desiredPowerState = true;
             radioStateFromCarrier = true;
@@ -1461,7 +1465,11 @@ public class DcTracker extends Handler {
         }
 
         if (!attachedState && !shouldAutoAttach() && requestType != REQUEST_TYPE_HANDOVER) {
-            reasons.add(DataDisallowedReasonType.NOT_ATTACHED);
+            //Begin added by Xijun.Zhang,11/09/2021,FP4-3206
+            if(!isVoWiFi){
+                reasons.add(DataDisallowedReasonType.NOT_ATTACHED);
+            }
+            //End added by Xijun.Zhang,11/09/2021,FP4-3206
         }
         if (mPhone.getSubId() == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
             reasons.add(DataDisallowedReasonType.SIM_NOT_READY);
@@ -1484,7 +1492,11 @@ public class DcTracker extends Handler {
             reasons.add(DataDisallowedReasonType.PS_RESTRICTED);
         }
         if (!desiredPowerState) {
-            reasons.add(DataDisallowedReasonType.UNDESIRED_POWER_STATE);
+            //Begin added by Xijun.Zhang,11/09/2021,FP4-3206
+            if(!isVoWiFi){
+              reasons.add(DataDisallowedReasonType.UNDESIRED_POWER_STATE);
+            }
+            //End added by Xijun.Zhang,11/09/2021,FP4-3206
         }
         if (!radioStateFromCarrier) {
             reasons.add(DataDisallowedReasonType.RADIO_DISABLED_BY_CARRIER);
@@ -3847,6 +3859,20 @@ public class DcTracker extends Handler {
             }
         }
 
+        //[FEATURE]-Add-BEGIN by Xijun.Zhang,11/09/2021,FP4-3206
+        //VoWiFi MMS Service
+        if (requestedApnTypeBitmask == ApnSetting.TYPE_MMS) {
+            ArrayList<ApnSetting> mmsApns = fetchMmsApns(radioTech);
+            if (mmsApns.size() > 0) {
+                for (ApnSetting mms: mmsApns) {
+                    apnList.add(mms);
+                    if (DBG) log("buildWaitingApns: X added APN_TYPE_MMS apnList = " + apnList);
+                }
+            }
+            return apnList;
+        }
+        //[FEATURE]-Add-END by Xijun.Zhang,11/09/2021,FP4-3206
+
         String operator = mPhone.getOperatorNumeric();
 
         // This is a workaround for a bug (7305641) where we don't failover to other
@@ -5777,6 +5803,37 @@ public class DcTracker extends Handler {
     public boolean getLteEndcUsingUserDataForIdleDetection() {
         return mLteEndcUsingUserDataForRrcDetection;
     }
+
+    //[FEATURE]-Add-BEGIN by Xijun.Zhang,11/09/2021,FP4-3206
+    //VoWiFi MMS Service
+    /**
+     * Fetch MMS APNs.
+     * If VoWiFi ia available and IMS is registered, MMS over WiFi APN is regarded as the preferred waiting APN if exists.
+     * others normal MMS APN is as the waiting APN.
+    **/
+    private ArrayList<ApnSetting> fetchMmsApns(int radioTech) {
+        ArrayList<ApnSetting> apnList = new ArrayList<ApnSetting>();
+        boolean isWFCRegistered = false;
+        if (mTelephonyManager != null) {
+            isWFCRegistered = mTelephonyManager.isWifiCallingAvailable()
+                      && mTelephonyManager.isImsRegistered();
+            if (DBG)
+              log("isWFCRegistered=" + isWFCRegistered + ",isWifiCallingAvailable=" + mTelephonyManager.isWifiCallingAvailable()
+                      + ",isImsRegistered=" + mTelephonyManager.isImsRegistered() );
+        }
+
+        for (ApnSetting apn : mAllApnSettings) {
+            if (apn.canHandleType(ApnSetting.TYPE_MMS)) {
+                if (isWFCRegistered && apn.canSupportNetworkType(TelephonyManager.NETWORK_TYPE_IWLAN)) {
+                    apnList.add(0,apn);
+                } else if (apn.canSupportNetworkType(ServiceState.rilRadioTechnologyToNetworkType(radioTech))) {
+                    apnList.add(apn);
+                }
+            }
+        }
+        return apnList;
+    }
+    //[FEATURE]-Add-END by Xijun.Zhang,11/09/2021,FP4-3206
 
     /**
      * Register for physical link status (i.e. RRC state) changed event.
