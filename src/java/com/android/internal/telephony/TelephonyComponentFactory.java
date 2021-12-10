@@ -473,7 +473,7 @@ public class TelephonyComponentFactory {
             SubscriptionController subscriptionController, Looper looper, ITelephonyRegistry tr,
             CommandsInterface[] cis, Phone[] phones) {
         Rlog.i(TAG, "makePhoneSwitcher");
-        return new PhoneSwitcher(maxActivePhones,numPhones,
+        return PhoneSwitcher.make(maxActivePhones,numPhones,
                 context, subscriptionController, looper, tr, cis,
                 phones);
     }
