@@ -377,7 +377,6 @@ public class CarrierServiceStateTracker extends Handler {
         if (!evaluateSendingMessage(notificationType)) {
             return;
         }
-
         Context context = mPhone.getContext();
         Notification.Builder builder = getNotificationBuilder(notificationType);
         // set some common attributes
@@ -539,6 +538,8 @@ public class CarrierServiceStateTracker extends Handler {
         private Context mContext;
         private int mDelay = UNINITIALIZED_DELAY_VALUE;
 
+        private String emergencyCallWarningTitle = "";
+
         EmergencyNetworkNotification(int typeId, Context context) {
             mTypeId = typeId;
             mContext = context;
@@ -555,6 +556,7 @@ public class CarrierServiceStateTracker extends Handler {
             this.mDelay = bundle.getInt(
                     CarrierConfigManager.KEY_EMERGENCY_NOTIFICATION_DELAY_INT);
             Rlog.i(LOG_TAG, "reading time to delay notification emergency: " + mDelay);
+            emergencyCallWarningTitle = bundle.getString("status_hint_label_wifi_call");
             if (mDelay == UNINITIALIZED_DELAY_VALUE) {
                 unregisterWfcSettingObserver();
                 return;
@@ -605,8 +607,13 @@ public class CarrierServiceStateTracker extends Handler {
             // Create the PendingIntent
             PendingIntent emergencyIntent = PendingIntent.getActivity(
                     mContext, mPhone.getPhoneId(), notifyIntent, PendingIntent.FLAG_UPDATE_CURRENT);
-            CharSequence title = mContext.getText(
-                    com.android.internal.R.string.EmergencyCallWarningTitle);
+            CharSequence title;
+            if (!"".equals(emergencyCallWarningTitle)) {
+                title = emergencyCallWarningTitle;
+            } else {
+                title = mContext.getText(
+                        com.android.internal.R.string.EmergencyCallWarningTitle);
+            }
             CharSequence details = mContext.getText(
                     com.android.internal.R.string.EmergencyCallWarningSummary);
             boolean isCancellable = (mDelay == UNINITIALIZED_DELAY_VALUE) ? true : false;
