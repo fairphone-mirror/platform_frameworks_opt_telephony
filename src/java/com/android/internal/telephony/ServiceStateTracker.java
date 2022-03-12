@@ -578,6 +578,7 @@ public class ServiceStateTracker extends Handler {
     /** To identify whether EVENT_SIM_READY is received or not */
     private boolean mIsSimReady = false;
 
+    private int nrIconType;//[BUG]-Add-1 line by shaopan.tang 2022-03-12 [FP4-3288]DUT show 4G when 5G DL ongoing
     private String mLastKnownNetworkCountry = "";
 
     private static final String T2M_ACTION_NR5G_ICON_CHANGED = "com.t2m.intent.action.NR5G_ICON_CHANGED";//[FEATURE]-Add-1 line by shaopan.tang 2021-10-11 5G icon display
@@ -633,6 +634,24 @@ public class ServiceStateTracker extends Handler {
                 }
             }
             //[FEATURE]-Add-End by shaopan.tang
+            //[BUG]-Add-begin by shaopan.tang 2022-03-12 [FP4-3288]DUT show 4G when 5G DL ongoing
+            else if (intent.getAction().equals("com.t2m.android.action.NR_STATE_CHENGED")) {
+                int phoneId = intent.getExtras().getInt("SLOT_ID");
+                int nrStatus = intent.getExtras().getInt("STATUS");
+                log("NR_STATE_CHENGED: phoneId = " + phoneId + "; nrStatus = " + nrStatus);
+                if (phoneId == mPhone.getPhoneId()) {
+                    nrIconType = intent.getExtras().getInt("NR_ICON_TYPE");
+                    log("NR_STATE_CHENGED: nrIconType = " + nrIconType);
+                    ServiceState oldMergedSS = new ServiceState(mSS);
+                    processNRRegistrationInfo(mSS);
+                    boolean isSSChanged = !oldMergedSS.equals(mSS);
+                    log("NR_STATE_CHENGED: isSSChanged = " + isSSChanged);
+                    if (isSSChanged) {
+                        mPhone.notifyServiceStateChanged(mPhone.getServiceState());
+                    }
+                }
+            }
+            //[BUG]-Add-end by shaopan.tang
         }
     };
 
@@ -762,6 +781,12 @@ public class ServiceStateTracker extends Handler {
         filter = new IntentFilter();
         filter.addAction(T2M_ACTION_NR5G_ICON_CHANGED);
         context.registerReceiver(mIntentReceiver, filter);
+
+        //[BUG]-Add-begin by shaopan.tang 2022-03-12 [FP4-3288]DUT show 4G when 5G DL ongoing
+        filter = new IntentFilter();
+        filter.addAction("com.t2m.android.action.NR_STATE_CHENGED");
+        context.registerReceiver(mIntentReceiver, filter);
+        //[BUG]-Add-end by shaopan.tang
 
         mPhone.notifyOtaspChanged(TelephonyManager.OTASP_UNINITIALIZED);
 
@@ -3481,6 +3506,8 @@ public class ServiceStateTracker extends Handler {
         useDataRegStateForDataOnlyDevices();
         processIwlanRegistrationInfo();
 
+        processNRRegistrationInfo(mNewSS);//[BUG]-Add-1 line by shaopan.tang 2022-03-12 [FP4-3288]DUT show 4G when 5G DL ongoing
+
         if (TelephonyUtils.IS_DEBUGGABLE && mPhone.mTelephonyTester != null) {
             mPhone.mTelephonyTester.overrideServiceState(mNewSS);
         }
@@ -5857,6 +5884,51 @@ public class ServiceStateTracker extends Handler {
             }
         }
     }
+
+    //[BUG]-Add-begin by shaopan.tang 2022-03-12 [FP4-3288]DUT show 4G when 5G DL ongoing
+    private void processNRRegistrationInfo(ServiceState mNRSS) {
+        NetworkRegistrationInfo psRegInfo = mNRSS.getNetworkRegistrationInfo(
+                NetworkRegistrationInfo.DOMAIN_PS, AccessNetworkConstants.TRANSPORT_TYPE_WWAN);
+        DataSpecificRegistrationInfo dataSpecificStates = psRegInfo.getDataSpecificInfo();
+
+        int networkTechnology = psRegInfo.getAccessNetworkTechnology();
+        log("processNRRegistrationInfo: networkTechnology = " + networkTechnology);
+        log("processNRRegistrationInfo: nrIconType = " + nrIconType + "; dataSpecificStates = " + dataSpecificStates);
+
+        int nrState = psRegInfo.getNrState();
+        if (dataSpecificStates == null) {
+            NetworkRegistrationInfo currentPsRegInfo = mSS.getNetworkRegistrationInfo(
+                    NetworkRegistrationInfo.DOMAIN_PS, AccessNetworkConstants.TRANSPORT_TYPE_WWAN);
+            dataSpecificStates = currentPsRegInfo.getDataSpecificInfo();
+            nrState = currentPsRegInfo.getNrState();
+        }
+
+        if (dataSpecificStates != null) {
+            if (dataSpecificStates.isEnDcAvailable && nrState != NetworkRegistrationInfo.NR_STATE_NONE) {
+                boolean isInService = psRegInfo.isInService();
+                log("processNRRegistrationInfo: isInService = " + isInService);
+                if (!isInService) {
+                    psRegInfo.setNrState(NetworkRegistrationInfo.NR_STATE_NONE);
+                    mNRSS.addNetworkRegistrationInfo(psRegInfo);
+                }
+                return;
+            }
+
+            log("processNRRegistrationInfo: nrState = " + nrState
+                    + "; dataSpecificStates.isDcNrRestricted = " + dataSpecificStates.isDcNrRestricted);
+
+            boolean isNrIconAvailable = (nrIconType != -1 && nrIconType != 0) || networkTechnology == TelephonyManager.NETWORK_TYPE_NR;
+            log("processNRRegistrationInfo: isNrIconAvailable = " + isNrIconAvailable);
+
+            if (isNrIconAvailable) {
+                psRegInfo.setNrState(NetworkRegistrationInfo.NR_STATE_NOT_RESTRICTED);
+            } else {
+                psRegInfo.setNrState(NetworkRegistrationInfo.NR_STATE_NONE);
+            }
+            mNRSS.addNetworkRegistrationInfo(psRegInfo);
+        }
+    }
+    //[BUG]-Add-end by shaopan.tang
 
     /**
      * Check if device is non-roaming and always on home network.
