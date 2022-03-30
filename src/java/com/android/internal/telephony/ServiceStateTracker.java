@@ -3781,6 +3781,10 @@ public class ServiceStateTracker extends Handler {
 
         if (hasRegistered) {
             mNetworkAttachedRegistrants.notifyRegistrants();
+            // modify by T2M.zhang renjie for FP4-3637 22-3-30 begin
+            log("registered,notify signal strength");
+            notifySignalStrength();
+            // modify by T2M.zhang renjie for FP4-3637 22-3-30 end
         }
 
         if (hasDeregistered) {
