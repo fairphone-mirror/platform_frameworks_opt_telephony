@@ -525,8 +525,7 @@ public class DataEnabledSettings {
                 mPhone.getContext().getSystemService(Context.CARRIER_CONFIG_SERVICE);
         boolean isDataRoamingEnabled = "true".equalsIgnoreCase(SystemProperties.get(
                 "ro.com.android.dataroaming", "false"));
-        // modify by T2M.dengxiangyu for FP4-61 2021-04-14
-        isDataRoamingEnabled &= configMgr.getConfigForSubId(mPhone.getSubId()).getBoolean(
+        isDataRoamingEnabled |= configMgr.getConfigForSubId(mPhone.getSubId()).getBoolean(
                 CarrierConfigManager.KEY_CARRIER_DEFAULT_DATA_ROAMING_ENABLED_BOOL);
         return isDataRoamingEnabled;
     }
