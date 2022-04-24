@@ -81,9 +81,11 @@ public class ApnSettingUtils {
      * @param mvnoMatchData the MVNO match data
      * @return {@code true} if MVNO type and data match IccRecords, {@code false} otherwise.
      */
-    public static boolean mvnoMatches(IccRecords r, int mvnoType, String mvnoMatchData) {
+    public static boolean mvnoMatches(IccRecords r, int mvnoType, String mvnoMatchData, int subId) {
         if (mvnoType == ApnSetting.MVNO_TYPE_SPN) {
-            String spn = r.getServiceProviderNameWithBrandOverride();
+            // modify by T2M.dengxiangyu for FP4-1630 2021-07-16, get SPN from TelephonyManager
+            //String spn = r.getServiceProviderNameWithBrandOverride();
+            String spn = r.getSpn(subId);
             if ((spn != null) && spn.equalsIgnoreCase(mvnoMatchData)) {
                 return true;
             }
@@ -108,6 +110,40 @@ public class ApnSettingUtils {
 
         return false;
     }
+
+    //Add Begin by cheng-he for FP4-1186 on 2021/07/13
+    public static boolean mvnoMatches(IccRecords r, String mvnoType, String mvnoMatchData, int subId) {
+        if (mvnoType.equalsIgnoreCase("spn")) {
+            if ((r.getSpn(subId) != null) &&
+                    r.getSpn(subId).equalsIgnoreCase(mvnoMatchData)) {
+                return true;
+            }
+        } else if (mvnoType.equalsIgnoreCase("imsi")) {
+            String imsiSIM = r.getIMSI();
+            if ((imsiSIM != null) && imsiMatches(mvnoMatchData, imsiSIM)) {
+                return true;
+            }
+        } else if (mvnoType.equalsIgnoreCase("gid")) {
+            String gid1 = r.getGid1();
+            int mvno_match_data_length = mvnoMatchData.length();
+            if ((gid1 != null) && (gid1.length() >= mvno_match_data_length) &&
+                    gid1.substring(0, mvno_match_data_length).equalsIgnoreCase(mvnoMatchData)) {
+                return true;
+            }
+        } else if (mvnoType.equalsIgnoreCase("pnn")) {
+            if ((r.getPnnHomeName() != null) &&
+                    r.getPnnHomeName().equalsIgnoreCase(mvnoMatchData)) {
+                return true;
+            }
+        } else if (mvnoType.equalsIgnoreCase("iccid")) {
+            String iccId = r.getIccId();
+            if ((iccId != null) && iccidMatches(mvnoMatchData, iccId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    //Add End by cheng-he for FP4-1186 on 2021/07/13
 
     /**
      * Check if this APN type is metered.

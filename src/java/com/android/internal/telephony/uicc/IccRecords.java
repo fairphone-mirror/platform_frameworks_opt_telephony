@@ -22,12 +22,16 @@ import android.content.Context;
 import android.os.AsyncResult;
 import android.os.Handler;
 import android.os.Message;
+import android.os.PersistableBundle;
 import android.os.Registrant;
 import android.os.RegistrantList;
 import android.os.SystemClock;
+import android.telephony.CarrierConfigManager;
 import android.telephony.SubscriptionInfo;
+import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import android.text.TextUtils;
+import android.util.Log;
 import android.util.Pair;
 
 import com.android.internal.annotations.VisibleForTesting;
@@ -165,6 +169,9 @@ public abstract class IccRecords extends Handler implements IccConstants {
 
     CarrierTestOverride mCarrierTestOverride;
 
+
+    SpnOverride mSpnOverride;
+
     //Arbitrary offset for the Handler
     protected static final int HANDLER_ACTION_BASE = 0x12E500;
     protected static final int HANDLER_ACTION_NONE = HANDLER_ACTION_BASE + 0;
@@ -286,6 +293,7 @@ public abstract class IccRecords extends Handler implements IccConstants {
         mContext = c;
         mCi = ci;
         mFh = app.getIccFileHandler();
+        mSpnOverride = new SpnOverride();
         mParentApp = app;
         mTelephonyManager = (TelephonyManager) mContext.getSystemService(
                 Context.TELEPHONY_SERVICE);
@@ -403,6 +411,7 @@ public abstract class IccRecords extends Handler implements IccConstants {
         }
         return mIccId;
     }
+
 
     /**
      * Returns the full ICC ID including hex digits.
@@ -771,7 +780,23 @@ public abstract class IccRecords extends Handler implements IccConstants {
         return mSpn;
     }
 
+    // add by T2M.dengxiangyu for FP4-1630 2021-07-09, SPN in SIM maybe NULL begin
+    public String getSpn(int subId) {
+        return mTelephonyManager.getSimOperatorName(subId);
+    }
+    // add by T2M.dengxiangyu for FP4-1630 2021-07-09, SPN in SIM maybe NULL end
+
     protected void setServiceProviderName(String spn) {
+        /* add by T2M.zhangrenjie for FP4-2009 begin */
+        String carrier = getOperatorNumeric();
+        if (carrier != null && !carrier.equals("")) {
+            if ((spn == null || spn.equals("")) && mSpnOverride.containsCarrier(carrier)) {
+                spn = mSpnOverride.getSpn(carrier);
+                log(" Spn Override by config,spn = " + spn + " carrier = " + carrier);
+            }
+        }
+        /* add by T2M.zhangrenjie for FP4-2009 end */
+
         if (!TextUtils.equals(mSpn, spn)) {
             mSpn = spn != null ? spn.trim() : null;
             mSpnUpdatedRegistrants.notifyRegistrants();

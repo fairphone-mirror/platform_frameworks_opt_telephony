@@ -1920,7 +1920,7 @@ public class SubscriptionController extends ISub.Stub {
         // Now that all security checks passes, perform the operation as ourselves.
         final long identity = Binder.clearCallingIdentity();
         try {
-            if (!isActiveSubId(subId)) return 0;
+            if (!isActiveSubId(subId) && !checkEsim(subId)) return 0;
             List<SubscriptionInfo> allSubInfo = getSubInfo(null, null);
             // if there is no sub in the db, return 0 since subId does not exist in db
             if (allSubInfo == null || allSubInfo.isEmpty()) return 0;
@@ -1990,6 +1990,14 @@ public class SubscriptionController extends ISub.Stub {
         } finally {
             Binder.restoreCallingIdentity(identity);
         }
+    }
+
+    private boolean checkEsim(int subId){
+        SubscriptionInfo sub = getSubscriptionInfo(subId);
+        if (sub != null && sub.isEmbedded()) {
+            return true;
+        }
+        return false;
     }
 
     /**

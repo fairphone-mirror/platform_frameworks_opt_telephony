@@ -134,7 +134,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
-
+import com.android.internal.telephony.GlobalSettingsHelper;
 /**
  * {@hide}
  */
@@ -247,6 +247,10 @@ public class DcTracker extends Handler {
 
     private static final String INTENT_DATA_STALL_ALARM =
             "com.android.internal.telephony.data-stall";
+
+    private static final String INTENT_DATA_OFF = "com.android.internal.telephony.DATA_OFF";
+    private static final String INTENT_DATA_ON = "com.android.internal.telephony.DATA_ON";
+
     // Tag for tracking stale alarms
     private static final String INTENT_DATA_STALL_ALARM_EXTRA_TAG = "data_stall_alarm_extra_tag";
     private static final String INTENT_DATA_STALL_ALARM_EXTRA_TRANSPORT_TYPE =
@@ -395,11 +399,31 @@ public class DcTracker extends Handler {
                         sendEmptyMessage(DctConstants.EVENT_CARRIER_CONFIG_CHANGED);
                     }
                 }
+            } else if(action.equals(INTENT_DATA_OFF)){
+                if (DBG) log("djc received carrier config change INTENT_DATA_CLOSE");
+               // SystemProperties.set("mobile.data","0");
+                setUserDataEnabled(false);
+
+              
+            } else if(action.equals(INTENT_DATA_ON)){
+                if (DBG) log("djc received carrier config change INTENT_DATA_ON");
+              //  SystemProperties.set("mobile.data","1");
+                setUserDataEnabled(true);
             } else {
                 if (DBG) log("onReceive: Unknown action=" + action);
             }
         }
     };
+
+        public void setUserDataEnabled(boolean enable) {
+        AsyncResult ar = new AsyncResult(null,
+                new Pair<>(enable, DataEnabledSettings.REASON_USER_DATA_ENABLED), null);
+        //mDct.sendMessage(mDct.obtainMessage(DctConstants.EVENT_DATA_ENABLED_CHANGED, ar));
+        Message msg = obtainMessage(DctConstants.EVENT_DATA_ENABLED_CHANGED,ar);
+        //msg.arg1 = enable ? 1 : 0;
+        if (DBG) log("djc setDataEnabled: sendMessage: enable=" + enable);
+        sendMessage(msg);
+    }
 
     private final Runnable mPollNetStat = new Runnable() {
         @Override
@@ -710,6 +734,8 @@ public class DcTracker extends Handler {
         filter.addAction(CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED);
         filter.addAction(TelephonyManager.ACTION_SIM_CARD_STATE_CHANGED);
         filter.addAction(TelephonyManager.ACTION_SIM_APPLICATION_STATE_CHANGED);
+        filter.addAction(INTENT_DATA_OFF);
+        filter.addAction(INTENT_DATA_ON);
 
         mDataEnabledSettings = mPhone.getDataEnabledSettings();
 
@@ -1317,6 +1343,10 @@ public class DcTracker extends Handler {
         boolean radioStateFromCarrier = mPhone.getServiceStateTracker().getPowerStateFromCarrier();
         // TODO: Remove this hack added by ag/641832.
         int dataRat = getDataRat();
+        //Begin added by Xijun.Zhang,11/09/2021,FP4-3206
+        log("dataRat: " + dataRat + "mTransportType:" +mTransportType);
+        boolean isVoWiFi = TelephonyManager.getDefault().isWifiCallingAvailable();
+        //End added by Xijun.Zhang,11/09/2021,FP4-3206
         if (dataRat == ServiceState.RIL_RADIO_TECHNOLOGY_IWLAN) {
             desiredPowerState = true;
             radioStateFromCarrier = true;
@@ -1372,7 +1402,11 @@ public class DcTracker extends Handler {
         }
 
         if (!attachedState && !shouldAutoAttach() && requestType != REQUEST_TYPE_HANDOVER) {
-            reasons.add(DataDisallowedReasonType.NOT_ATTACHED);
+            //Begin added by Xijun.Zhang,11/09/2021,FP4-3206
+            if(!isVoWiFi){
+                reasons.add(DataDisallowedReasonType.NOT_ATTACHED);
+            }
+            //End added by Xijun.Zhang,11/09/2021,FP4-3206
         }
         if (mPhone.getSubId() == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
             reasons.add(DataDisallowedReasonType.SIM_NOT_READY);
@@ -1395,7 +1429,11 @@ public class DcTracker extends Handler {
             reasons.add(DataDisallowedReasonType.PS_RESTRICTED);
         }
         if (!desiredPowerState) {
-            reasons.add(DataDisallowedReasonType.UNDESIRED_POWER_STATE);
+            //Begin added by Xijun.Zhang,11/09/2021,FP4-3206
+            if(!isVoWiFi){
+              reasons.add(DataDisallowedReasonType.UNDESIRED_POWER_STATE);
+            }
+            //End added by Xijun.Zhang,11/09/2021,FP4-3206
         }
         if (!radioStateFromCarrier) {
             reasons.add(DataDisallowedReasonType.RADIO_DISABLED_BY_CARRIER);
@@ -3524,6 +3562,20 @@ public class DcTracker extends Handler {
             }
         }
 
+        //[FEATURE]-Add-BEGIN by Xijun.Zhang,11/09/2021,FP4-3206
+        //VoWiFi MMS Service
+        if (requestedApnTypeBitmask == ApnSetting.TYPE_MMS) {
+            ArrayList<ApnSetting> mmsApns = fetchMmsApns(radioTech);
+            if (mmsApns.size() > 0) {
+                for (ApnSetting mms: mmsApns) {
+                    apnList.add(mms);
+                    if (DBG) log("buildWaitingApns: X added APN_TYPE_MMS apnList = " + apnList);
+                }
+            }
+            return apnList;
+        }
+        //[FEATURE]-Add-END by Xijun.Zhang,11/09/2021,FP4-3206
+
         String operator = mPhone.getOperatorNumeric();
 
         // This is a workaround for a bug (7305641) where we don't failover to other
@@ -4210,6 +4262,20 @@ public class DcTracker extends Handler {
         if (DBG) {
             log("onDataEnabledChanged: enable=" + enable + ", enabledChangedReason="
                     + enabledChangedReason);
+        }
+
+        if(mDataEnabledSettings.isProvisioning()){
+            if(enable == false){
+               Settings.Global.putInt(mResolver,
+                Settings.Global.DEVICE_PROVISIONING_MOBILE_DATA_ENABLED,
+                0);
+            }else{
+               Settings.Global.putInt(mResolver,
+                Settings.Global.DEVICE_PROVISIONING_MOBILE_DATA_ENABLED,
+                1);
+            }
+          GlobalSettingsHelper.setInt(mPhone.getContext(),
+                Settings.Global.MOBILE_DATA, mPhone.getSubId(), (enable ? 1 : 0));
         }
 
         if (enable) {
@@ -5396,6 +5462,37 @@ public class DcTracker extends Handler {
         }
         updateLinkBandwidths(bandwidths, useLte);
     }
+
+    //[FEATURE]-Add-BEGIN by Xijun.Zhang,11/09/2021,FP4-3206
+    //VoWiFi MMS Service
+    /**
+     * Fetch MMS APNs.
+     * If VoWiFi ia available and IMS is registered, MMS over WiFi APN is regarded as the preferred waiting APN if exists.
+     * others normal MMS APN is as the waiting APN.
+    **/
+    private ArrayList<ApnSetting> fetchMmsApns(int radioTech) {
+        ArrayList<ApnSetting> apnList = new ArrayList<ApnSetting>();
+        boolean isWFCRegistered = false;
+        if (mTelephonyManager != null) {
+            isWFCRegistered = mTelephonyManager.isWifiCallingAvailable()
+                      && mTelephonyManager.isImsRegistered();
+            if (DBG)
+              log("isWFCRegistered=" + isWFCRegistered + ",isWifiCallingAvailable=" + mTelephonyManager.isWifiCallingAvailable()
+                      + ",isImsRegistered=" + mTelephonyManager.isImsRegistered() );
+        }
+
+        for (ApnSetting apn : mAllApnSettings) {
+            if (apn.canHandleType(ApnSetting.TYPE_MMS)) {
+                if (isWFCRegistered && apn.canSupportNetworkType(TelephonyManager.NETWORK_TYPE_IWLAN)) {
+                    apnList.add(0,apn);
+                } else if (apn.canSupportNetworkType(ServiceState.rilRadioTechnologyToNetworkType(radioTech))) {
+                    apnList.add(apn);
+                }
+            }
+        }
+        return apnList;
+    }
+    //[FEATURE]-Add-END by Xijun.Zhang,11/09/2021,FP4-3206
 
     /**
      * Register for physical link state (i.e. RRC state) changed event.
