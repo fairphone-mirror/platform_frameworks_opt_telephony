@@ -335,8 +335,8 @@ public class CarrierDisplayNameResolver {
                     : registeredPlmnName;
         }
 
-        boolean showSpn = displayRule.shouldShowSpn(isRoaming);
-        boolean showPlmn = displayRule.shouldShowPnn(isRoaming);
+        boolean showSpn = displayRule.shouldShowSpn(isRoaming());
+        boolean showPlmn = displayRule.shouldShowPnn(isRoaming());
 
         return new CarrierDisplayNameData.Builder()
                 .setSpn(spn)

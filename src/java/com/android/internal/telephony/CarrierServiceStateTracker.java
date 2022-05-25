@@ -449,7 +449,6 @@ public class CarrierServiceStateTracker extends Handler {
 
         private final int mTypeId;
         private int mDelay = UNINITIALIZED_DELAY_VALUE;
-        private String emergencyCallWarningTitle = "";
 
         PrefNetworkNotification(int typeId) {
             this.mTypeId = typeId;
@@ -529,6 +528,7 @@ public class CarrierServiceStateTracker extends Handler {
 
         private final int mTypeId;
         private int mDelay = UNINITIALIZED_DELAY_VALUE;
+        private String emergencyCallWarningTitle = "";
 
         EmergencyNetworkNotification(int typeId) {
             this.mTypeId = typeId;
