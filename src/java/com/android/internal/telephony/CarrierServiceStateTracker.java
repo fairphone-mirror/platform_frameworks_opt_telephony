@@ -449,6 +449,7 @@ public class CarrierServiceStateTracker extends Handler {
 
         private final int mTypeId;
         private int mDelay = UNINITIALIZED_DELAY_VALUE;
+        private String emergencyCallWarningTitle = "";
 
         PrefNetworkNotification(int typeId) {
             this.mTypeId = typeId;
@@ -544,6 +545,7 @@ public class CarrierServiceStateTracker extends Handler {
             this.mDelay = bundle.getInt(
                     CarrierConfigManager.KEY_EMERGENCY_NOTIFICATION_DELAY_INT);
             Rlog.i(LOG_TAG, "reading time to delay notification emergency: " + mDelay);
+            emergencyCallWarningTitle = bundle.getString("status_hint_label_wifi_call");
         }
 
         public int getDelay() {
@@ -581,8 +583,13 @@ public class CarrierServiceStateTracker extends Handler {
         public Notification.Builder getNotificationBuilder() {
             Context context = mPhone.getContext();
             Resources res = SubscriptionManager.getResourcesForSubId(context, mPhone.getSubId());
-            CharSequence title = res.getText(
-                    com.android.internal.R.string.EmergencyCallWarningTitle);
+            CharSequence title;
+            if (!"".equals(emergencyCallWarningTitle)) {
+                title = emergencyCallWarningTitle;
+            } else {
+                title = res.getText(
+                        com.android.internal.R.string.EmergencyCallWarningTitle);
+            }
             CharSequence details = res.getText(
                     com.android.internal.R.string.EmergencyCallWarningSummary);
             return new Notification.Builder(context)
