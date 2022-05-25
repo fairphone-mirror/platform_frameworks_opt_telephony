@@ -240,10 +240,19 @@ public class CarrierDisplayNameResolver {
 
     @NonNull
     private CarrierDisplayNameConditionRule getDisplayRule() {
+        int displayRule = getCarrierConfig().getInt(
+                CarrierConfigManager.KEY_SPN_DISPLAY_CONDITION_OVERRIDE_INT,
+                IccRecords.INVALID_CARRIER_NAME_DISPLAY_CONDITION_BITMASK);
+        boolean cdnr_enabled = getCarrierConfig().getBoolean(CarrierConfigManager.KEY_ENABLE_CARRIER_DISPLAY_NAME_RESOLVER_BOOL);
+        if (cdnr_enabled && displayRule != IccRecords.INVALID_CARRIER_NAME_DISPLAY_CONDITION_BITMASK){
+            Rlog.i(TAG, "KEY_SPN_DISPLAY_CONDITION_OVERRIDE_INT = " + displayRule);
+            return new CarrierDisplayNameConditionRule(displayRule);
+        }
         boolean isRoaming = isRoaming();
         for (int i = 0; i < mEf.size(); i++) {
             if (mEf.valueAt(i).getServiceProviderNameDisplayCondition(isRoaming)
                     != IccRecords.INVALID_CARRIER_NAME_DISPLAY_CONDITION_BITMASK) {
+                Rlog.i(TAG, "" + mEf.valueAt(i).getServiceProviderNameDisplayCondition(isRoaming) + "  " + i);
                 return new CarrierDisplayNameConditionRule(
                         mEf.valueAt(i).getServiceProviderNameDisplayCondition(isRoaming));
             }
@@ -335,8 +344,8 @@ public class CarrierDisplayNameResolver {
                     : registeredPlmnName;
         }
 
-        boolean showSpn = displayRule.shouldShowSpn(spn);
-        boolean showPlmn = TextUtils.isEmpty(spn) || displayRule.shouldShowPlmn(plmn);
+        boolean showSpn = displayRule.shouldShowSpn(spn, isRoaming());
+        boolean showPlmn = displayRule.shouldShowPlmn(plmn, isRoaming());
 
         return new CarrierDisplayNameData.Builder()
                 .setSpn(spn)
@@ -540,21 +549,35 @@ public class CarrierDisplayNameResolver {
             mDisplayConditionBitmask = carrierDisplayConditionBitmask;
         }
 
-        boolean shouldShowSpn(String spn) {
-            //Check if show SPN is required.
-            Boolean showSpn = ((mDisplayConditionBitmask
+        // case4 means just display PNN for non-roaming state
+        // case8 means just display SPN for roaming state
+        boolean shouldShowSpn(String spn, boolean isRoaming) {
+            // Check if show SPN is required.
+            Boolean showSpn = !isRoaming || ((mDisplayConditionBitmask
                     & IccRecords.CARRIER_NAME_DISPLAY_CONDITION_BITMASK_SPN)
                     == IccRecords.CARRIER_NAME_DISPLAY_CONDITION_BITMASK_SPN);
-
+            if (!isRoaming && mDisplayConditionBitmask == 4) {
+                showSpn = false;
+            }
+            if (isRoaming && mDisplayConditionBitmask == 8) {
+                showSpn = true;
+            }
+            Rlog.i(TAG, "shouldShowSpn = " + showSpn + "isRoaming = " + isRoaming);
             return !TextUtils.isEmpty(spn) && showSpn;
         }
 
-        boolean shouldShowPlmn(String plmn) {
+        boolean shouldShowPlmn(String plmn, boolean isRoaming) {
             // Check if show PLMN is required.
-            Boolean showPlmn = ((mDisplayConditionBitmask
+            Boolean showPlmn = isRoaming || ((mDisplayConditionBitmask
                     & IccRecords.CARRIER_NAME_DISPLAY_CONDITION_BITMASK_PLMN)
                     == IccRecords.CARRIER_NAME_DISPLAY_CONDITION_BITMASK_PLMN);
-
+            if (!isRoaming && mDisplayConditionBitmask == 4) {
+                showPlmn = true;
+            }
+            if (isRoaming && mDisplayConditionBitmask == 8) {
+                showPlmn = false;
+            }
+            Rlog.i(TAG, "shouldShowPlmn = " + showPlmn + "isRoaming = " + isRoaming);
             return !TextUtils.isEmpty(plmn) && showPlmn;
         }
 
