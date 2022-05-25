@@ -3045,6 +3045,21 @@ public abstract class SMSDispatcher extends Handler {
     }
 
     public boolean isIms() {
+        final long token = Binder.clearCallingIdentity();
+        boolean smsOverImsEnabled = false;
+        CarrierConfigManager configManager = (CarrierConfigManager) mContext.getSystemService(
+                Context.CARRIER_CONFIG_SERVICE);
+        PersistableBundle pb = configManager.getConfigForSubId(mPhone.getSubId());
+        if (pb != null) {
+            smsOverImsEnabled = pb.getBoolean(CarrierConfigManager.KEY_SMS_OVER_IMS_ENABLED_BOOLEAN);
+            Rlog.i(TAG, "smsOverImsEnabled: " + smsOverImsEnabled);
+        }
+
+        if (!smsOverImsEnabled) {
+            return false;
+        }
+        Binder.restoreCallingIdentity(token);
+
         if (mSmsDispatchersController != null) {
             return mSmsDispatchersController.isIms();
         } else {
