@@ -38,6 +38,8 @@ import android.content.SharedPreferences;
 import android.content.res.Resources;
 import android.hardware.radio.V1_0.CellInfoType;
 import android.net.NetworkCapabilities;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import android.os.AsyncResult;
 import android.os.BaseBundle;
 import android.os.Build;
@@ -118,6 +120,12 @@ import com.android.telephony.Rlog;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
+//[BUG]-Add-Begin by shaopan.tang 2022-05-30 [FP4S-85]Customize 5G icon
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.CopyOnWriteArrayList;
+//[BUG]-Add-End by shaopan.tang
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.Arrays;
@@ -291,6 +299,31 @@ public class ServiceStateTracker extends Handler {
     // Telecom has un/registered a PhoneAccount that provides OTT voice calling capability, e.g.
     // wi-fi calling.
     protected static final int EVENT_TELECOM_VOICE_SERVICE_STATE_OVERRIDE_CHANGED = 65;
+
+    //[BUG]-Add-Begin by shaopan.tang 2022-05-30 [FP4S-85]Customize 5G icon
+    protected static final int EVENT_PROCESS_T2M_NR_INFO = 1000;
+
+    private static final String KEY_CARRIER_NR_ICON_MODEL_INT = "carrier_nr_icon_model_int";
+    private static final String T2M_ACTION_NR5G_ICON_CHANGED = "com.t2m.intent.action.NR5G_ICON_CHANGED";
+
+    private static final int MODE_NR_TYPE_DEFAULT = 0;
+    private static final int MODE_NR_TYPE_A = 1;
+    private static final int MODE_NR_TYPE_B = 2;
+    private static final int MODE_NR_TYPE_C = 3;
+    private static final int MODE_NR_TYPE_D = 4;
+
+    private int isEnDcAvailable;
+    private int isDcNrRestricted;
+    private int isNrAvailable;
+    private int isNrBearerAllocated;
+    private int isLteConnected;
+
+    protected static final String NR_TIME = "NRTime";
+    private boolean isNRRegister = false;
+    private long startTime = 0;
+    private long totalNRDuration = 0;
+    private long totalNONRDuration = 0;
+    //[BUG]-Add-End by shaopan.tang
 
     /**
      * The current service state.
@@ -556,6 +589,8 @@ public class ServiceStateTracker extends Handler {
     /** To identify whether EVENT_SIM_READY is received or not */
     private boolean mIsSimReady = false;
 
+    private int nrIconType;//[BUG]-Add-1 line by shaopan.tang 2022-05-30 [FP4S-124]DUT show 4G when 5G DL ongoing
+
     private String mLastKnownNetworkCountry = "";
 
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
@@ -579,6 +614,43 @@ public class ServiceStateTracker extends Handler {
                     updateSpnDisplay();
                 }
             }
+            //[BUG]-Add-Begin by shaopan.tang 2022-05-30 [FP4S-124]DUT show 4G when 5G DL ongoing
+            else if (intent.getAction().equals("com.t2m.android.action.NR_STATE_CHENGED")) {
+                int phoneId = intent.getExtras().getInt("SLOT_ID");
+                int nrStatus = intent.getExtras().getInt("STATUS");
+                log("NR_STATE_CHENGED: phoneId = " + phoneId + "; nrStatus = " + nrStatus);
+                if (phoneId == mPhone.getPhoneId()) {
+                    nrIconType = intent.getExtras().getInt("NR_ICON_TYPE");
+                    log("NR_STATE_CHENGED: nrIconType = " + nrIconType);
+                    ServiceState oldMergedSS = new ServiceState(mSS);
+                    processNRRegistrationInfo(mSS);
+                    boolean isSSChanged = !oldMergedSS.equals(mSS);
+                    log("NR_STATE_CHENGED: isSSChanged = " + isSSChanged);
+                    if (isSSChanged) {
+                        mPhone.notifyServiceStateChanged(mPhone.getServiceState());
+                    }
+                }
+            }
+            //[BUG]-Add-End by shaopan.tang
+            //[BUG]-Add-Begin by shaopan.tang 2022-05-30 [FP4S-85]Customize 5G icon
+            else if (intent.getAction().equals(T2M_ACTION_NR5G_ICON_CHANGED)) {
+                int phoneId = intent.getExtras().getInt("slotId");
+                log("NR5G_ICON_CHANGED: phoneId = " + phoneId);
+                if (phoneId == mPhone.getPhoneId()) {
+                    isEnDcAvailable = intent.getExtras().getInt("isEnDcAvailable");
+                    isDcNrRestricted = intent.getExtras().getInt("isDcNrRestricted");
+                    isNrAvailable = intent.getExtras().getInt("isNrAvailable");
+                    isNrBearerAllocated = intent.getExtras().getInt("isNrBearerAllocated");
+                    isLteConnected = intent.getExtras().getInt("isLteConnected");
+                    log("NR5G_ICON_CHANGED: isEnDcAvailable = " + isEnDcAvailable
+                            + "; isDcNrRestricted = " + isDcNrRestricted
+                            + "; isNrAvailable = " + isNrAvailable
+                            + "; isNrBearerAllocated = " + isNrBearerAllocated
+                            + "; isLteConnected = " + isLteConnected);
+                    processT2mNRRegistrationInfo(false);
+                }
+            }
+			//[BUG]-Add-End by shaopan.tang
         }
     };
 
@@ -705,6 +777,18 @@ public class ServiceStateTracker extends Handler {
         filter.addAction(CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED);
         filter.addAction(TelephonyManager.ACTION_NETWORK_COUNTRY_CHANGED);
         context.registerReceiver(mIntentReceiver, filter);
+
+        //[BUG]-Add-Begin by shaopan.tang 2022-05-30 [FP4S-124]DUT show 4G when 5G DL ongoing
+        filter = new IntentFilter();
+        filter.addAction("com.t2m.android.action.NR_STATE_CHENGED");
+        context.registerReceiver(mIntentReceiver, filter);
+        //[BUG]-Add-End by shaopan.tang
+
+        //[BUG]-Add-Begin by shaopan.tang 2022-05-30 [FP4S-85]Customize 5G icon
+        filter = new IntentFilter();
+        filter.addAction(T2M_ACTION_NR5G_ICON_CHANGED);
+        context.registerReceiver(mIntentReceiver, filter);
+        //[BUG]-Add-End by shaopan.tang
 
         mPhone.notifyOtaspChanged(TelephonyManager.OTASP_UNINITIALIZED);
 
@@ -1075,6 +1159,17 @@ public class ServiceStateTracker extends Handler {
     public final void setRadioPower(boolean power) {
         setRadioPower(power, false, false, false);
     }
+
+    //[BUG]-Add-Begin by shaopan.tang 2022-05-30 [FP4S-85]Customize 5G icon
+    private void processT2mNRRegistrationInfo(boolean needDelay) {
+        if (needDelay) {
+            removeMessages(EVENT_PROCESS_T2M_NR_INFO);
+            sendMessageDelayed(obtainMessage(EVENT_PROCESS_T2M_NR_INFO), 200);
+        } else {
+            sendMessage(obtainMessage(EVENT_PROCESS_T2M_NR_INFO));
+        }
+    }
+    //[BUG]-Add-End by shaopan.tang
 
     /**
      * Turn on or off radio power with option to specify whether it's for emergency call.
@@ -1758,11 +1853,149 @@ public class ServiceStateTracker extends Handler {
                 }
                 break;
 
+            //[BUG]-Add-Begin by shaopan.tang 2022-05-30 [FP4S-85]Customize 5G icon
+            case EVENT_PROCESS_T2M_NR_INFO:
+                onT2mNRRegistrationInfo();
+                break;
+            //[BUG]-Add-End by shaopan.tang
+
             default:
                 log("Unhandled message with number: " + msg.what);
                 break;
         }
     }
+
+    //[BUG]-Add-Begin by shaopan.tang 2022-05-30 [FP4S-85]Customize 5G icon
+    private void onT2mNRRegistrationInfo() {
+        ServiceState oldMergedSS = new ServiceState(mSS);
+
+        NetworkRegistrationInfo psRegInfo = mSS.getNetworkRegistrationInfo(
+                NetworkRegistrationInfo.DOMAIN_PS, AccessNetworkConstants.TRANSPORT_TYPE_WWAN);
+        DataSpecificRegistrationInfo dataSpecificStates = psRegInfo.getDataSpecificInfo();
+
+        int networkTechnology = psRegInfo.getAccessNetworkTechnology();
+
+        boolean isInService = psRegInfo.isInService();
+
+        boolean isWifiConnect = isWifiConnected();
+
+        log("onT2mNRRegistrationInfo: isInService = " + isInService
+                + "; isWifiConnect = " + isWifiConnect
+                + "; networkTechnology = " + networkTechnology
+                + "; dataSpecificStates = " + dataSpecificStates);
+
+
+        if (dataSpecificStates != null) {
+            PersistableBundle bundle = getCarrierConfig();
+
+            int nrIconModel = bundle.getInt(KEY_CARRIER_NR_ICON_MODEL_INT, 3);
+
+            boolean isEnDCAvailable = isEnDcAvailable != 0;
+
+            //2:Idle under or connect to LTE cell support NAS and no detect of NR coverage.
+            boolean nrState2 = isEnDCAvailable && (isDcNrRestricted == 0);
+
+            //3:Connect to LTE only cell support NAS and detect of NR coverage.
+            boolean nrState3 = isEnDCAvailable && (isDcNrRestricted == 0)
+                    && (isNrAvailable != 0) && (isLteConnected != 0);
+
+            //4:Idle under LTE only cell support NAS and detect of NR coverage.
+            boolean nrState4 = isEnDCAvailable && (isDcNrRestricted == 0)
+                    && (isNrAvailable != 0) && (isLteConnected == 0);
+
+            //5:Connect to LTE + NR under LTE cell suporting NSA .
+            //6:Idle under or connect to NGRAN while attached t0 5GC
+            boolean nrState5and6 = isEnDCAvailable && (isNrBearerAllocated != 0);
+
+            boolean isNrIconAvailable = false;
+
+            switch (nrIconModel) {
+                case MODE_NR_TYPE_A:
+                    isNrIconAvailable = nrState5and6;
+                    break;
+                case MODE_NR_TYPE_B:
+                    isNrIconAvailable = isInService && (nrState4 || nrState5and6);
+                    break;
+                case MODE_NR_TYPE_C:
+                    isNrIconAvailable = isInService && (nrState3 || nrState4 || nrState5and6);
+                    break;
+                case MODE_NR_TYPE_D:
+                    isNrIconAvailable = isInService && (nrState2 || nrState3 || nrState4 || nrState5and6);
+                    break;
+                case MODE_NR_TYPE_DEFAULT:
+                    log("onT2mNRRegistrationInfo: using default rule");
+                    return;
+                default:
+                    break;
+            }
+
+            log("onT2mNRRegistrationInfo: nrIconModel = " + nrIconModel
+                    + "; nrState2 = " + nrState2
+                    + "; nrState3 = " + nrState3
+                    + "; nrState4 = " + nrState4
+                    + "; nrState5and6 = " + nrState5and6
+                    + "; isWifiConnect = " + isWifiConnect
+                    + "; isNrIconAvailable = " + isNrIconAvailable);
+
+            //Add for wfc check
+            //isNrIconAvailable = isNrIconAvailable && !isWifiConnect;
+            isNrIconAvailable = isNrIconAvailable;
+
+            if (isNrIconAvailable) {
+                if (isNrSecondaryServingCell()) {
+                    psRegInfo.setNrState(NetworkRegistrationInfo.NR_STATE_CONNECTED);
+                } else {
+                    psRegInfo.setNrState(NetworkRegistrationInfo.NR_STATE_NOT_RESTRICTED);
+                }
+            } else {
+                psRegInfo.setNrState(NetworkRegistrationInfo.NR_STATE_NONE);
+            }
+            mSS.addNetworkRegistrationInfo(psRegInfo);
+
+            boolean isSSChanged = !oldMergedSS.equals(mSS);
+            log("onT2mNRRegistrationInfo: isSSChanged = " + isSSChanged);
+            if (isSSChanged) {
+                mPhone.notifyServiceStateChanged(mPhone.getServiceState());
+                mNrStateChangedRegistrants.notifyRegistrants();
+            }
+        }
+    }
+
+    private boolean isNrSecondaryServingCell() {
+        if (getPhysicalChannelConfigList() == null) {
+            return false;
+        }
+
+        List<PhysicalChannelConfig> configs = new CopyOnWriteArrayList(getPhysicalChannelConfigList());
+        log("updateT2mNrStateFromPhysicalChannelConfigs: configs = " + configs);
+
+        boolean hasNrSecondaryServingCell = false;
+        for (PhysicalChannelConfig config : configs) {
+            if (config.getNetworkType() == TelephonyManager.NETWORK_TYPE_NR && config.getConnectionStatus()
+                    == PhysicalChannelConfig.CONNECTION_SECONDARY_SERVING) {
+                hasNrSecondaryServingCell = true;
+                break;
+            }
+        }
+
+        return hasNrSecondaryServingCell;
+    }
+
+    /**
+     * @return {@code true} if the device is connected to a WIFI network, {@code false} otherwise.
+     */
+    private boolean isWifiConnected() {
+        ConnectivityManager cm = (ConnectivityManager) mPhone.getContext()
+                .getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm != null) {
+            NetworkInfo ni = cm.getActiveNetworkInfo();
+            if (ni != null && ni.isConnected()) {
+                return ni.getType() == ConnectivityManager.TYPE_WIFI;
+            }
+        }
+        return false;
+    }
+    //[BUG]-Add-End by shaopan.tang
 
     private boolean isSimAbsent() {
         boolean simAbsent;
@@ -3481,6 +3714,8 @@ public class ServiceStateTracker extends Handler {
         useDataRegStateForDataOnlyDevices();
         processIwlanRegistrationInfo();
 
+        processNRRegistrationInfo(mNewSS);//[BUG]-Add-1 line by shaopan.tang 2022-05-30 [FP4S-124]DUT show 4G when 5G DL ongoing
+
         if (TelephonyUtils.IS_DEBUGGABLE && mPhone.mTelephonyTester != null) {
             mPhone.mTelephonyTester.overrideServiceState(mNewSS);
         }
@@ -3973,6 +4208,51 @@ public class ServiceStateTracker extends Handler {
             }
         }
     }
+
+    //[BUG]-Add-Begin by shaopan.tang 2022-05-30 [FP4S-124]DUT show 4G when 5G DL ongoing
+    private void processNRRegistrationInfo(ServiceState mNRSS) {
+        NetworkRegistrationInfo psRegInfo = mNRSS.getNetworkRegistrationInfo(
+                NetworkRegistrationInfo.DOMAIN_PS, AccessNetworkConstants.TRANSPORT_TYPE_WWAN);
+        DataSpecificRegistrationInfo dataSpecificStates = psRegInfo.getDataSpecificInfo();
+
+        int networkTechnology = psRegInfo.getAccessNetworkTechnology();
+        log("processNRRegistrationInfo: networkTechnology = " + networkTechnology);
+        log("processNRRegistrationInfo: nrIconType = " + nrIconType + "; dataSpecificStates = " + dataSpecificStates);
+
+        int nrState = psRegInfo.getNrState();
+        if (dataSpecificStates == null) {
+            NetworkRegistrationInfo currentPsRegInfo = mSS.getNetworkRegistrationInfo(
+                    NetworkRegistrationInfo.DOMAIN_PS, AccessNetworkConstants.TRANSPORT_TYPE_WWAN);
+            dataSpecificStates = currentPsRegInfo.getDataSpecificInfo();
+            nrState = currentPsRegInfo.getNrState();
+        }
+
+        if (dataSpecificStates != null) {
+            if (dataSpecificStates.isEnDcAvailable && nrState != NetworkRegistrationInfo.NR_STATE_NONE) {
+                boolean isInService = psRegInfo.isInService();
+                log("processNRRegistrationInfo: isInService = " + isInService);
+                if (!isInService) {
+                    psRegInfo.setNrState(NetworkRegistrationInfo.NR_STATE_NONE);
+                    mNRSS.addNetworkRegistrationInfo(psRegInfo);
+                }
+                return;
+            }
+
+            log("processNRRegistrationInfo: nrState = " + nrState
+                    + "; dataSpecificStates.isDcNrRestricted = " + dataSpecificStates.isDcNrRestricted);
+
+            boolean isNrIconAvailable = (nrIconType != -1 && nrIconType != 0) || networkTechnology == TelephonyManager.NETWORK_TYPE_NR;
+            log("processNRRegistrationInfo: isNrIconAvailable = " + isNrIconAvailable);
+
+            if (isNrIconAvailable) {
+                psRegInfo.setNrState(NetworkRegistrationInfo.NR_STATE_NOT_RESTRICTED);
+            } else {
+                psRegInfo.setNrState(NetworkRegistrationInfo.NR_STATE_NONE);
+            }
+            mNRSS.addNetworkRegistrationInfo(psRegInfo);
+        }
+    }
+    //[BUG]-Add-End by shaopan.tang
 
     private String getOperatorNameFromEri() {
         String eriText = null;
