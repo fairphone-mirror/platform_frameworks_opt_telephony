@@ -3988,7 +3988,9 @@ public class ServiceStateTracker extends Handler {
             mNitzState.handleNetworkAvailable();
             // modify by T2M.zhang renjie for FP4-3637 22-3-30 begin
             log("registered,notify signal strength");
-            notifySignalStrength();
+            Message msg = obtainMessage();
+            msg.what = EVENT_POLL_SIGNAL_STRENGTH;
+            sendMessage(msg);
             // modify by T2M.zhang renjie for FP4-3637 22-3-30 end
         }
 
