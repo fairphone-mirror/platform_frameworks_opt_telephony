@@ -99,7 +99,6 @@ import android.view.WindowManager;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.telephony.DctConstants;
 import com.android.internal.telephony.EventLogTags;
-import com.android.internal.telephony.GlobalSettingsHelper;
 import com.android.internal.telephony.GsmCdmaPhone;
 import com.android.internal.telephony.ITelephony;
 import com.android.internal.telephony.Phone;
@@ -248,8 +247,6 @@ public class DcTracker extends Handler {
 
     private static final String INTENT_DATA_STALL_ALARM =
             "com.android.internal.telephony.data-stall";
-    private static final String INTENT_DATA_OFF = "com.android.internal.telephony.DATA_OFF";
-    private static final String INTENT_DATA_ON = "com.android.internal.telephony.DATA_ON";
     // Tag for tracking stale alarms
     private static final String INTENT_DATA_STALL_ALARM_EXTRA_TAG = "data_stall_alarm_extra_tag";
     private static final String INTENT_DATA_STALL_ALARM_EXTRA_TRANSPORT_TYPE =
@@ -398,10 +395,6 @@ public class DcTracker extends Handler {
                         sendEmptyMessage(DctConstants.EVENT_CARRIER_CONFIG_CHANGED);
                     }
                 }
-            } else if(action.equals(INTENT_DATA_OFF)){
-                setUserDataEnabled(false);
-            } else if(action.equals(INTENT_DATA_ON)){
-                setUserDataEnabled(true);
             } else {
                 if (DBG) log("onReceive: Unknown action=" + action);
             }
@@ -717,8 +710,6 @@ public class DcTracker extends Handler {
         filter.addAction(CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED);
         filter.addAction(TelephonyManager.ACTION_SIM_CARD_STATE_CHANGED);
         filter.addAction(TelephonyManager.ACTION_SIM_APPLICATION_STATE_CHANGED);
-        filter.addAction(INTENT_DATA_OFF);
-        filter.addAction(INTENT_DATA_ON);
 
         mDataEnabledSettings = mPhone.getDataEnabledSettings();
 
@@ -879,17 +870,6 @@ public class DcTracker extends Handler {
         mDataServiceManager.unregisterForServiceBindingChanged(this);
         mDataEnabledSettings.unregisterForDataEnabledChanged(this);
         mDataEnabledSettings.unregisterForDataEnabledOverrideChanged(this);
-    }
-
-    /** Modify {@link android.provider.Settings.Global#MOBILE_DATA} value. */
-    public void setUserDataEnabled(boolean enable) {
-        AsyncResult ar =
-                new AsyncResult(
-                        null,
-                        new Pair<>(enable, DataEnabledSettings.REASON_USER_DATA_ENABLED),
-                        null);
-        Message msg = obtainMessage(DctConstants.EVENT_DATA_ENABLED_CHANGED, ar);
-        sendMessage(msg);
     }
 
     /**
@@ -4232,17 +4212,6 @@ public class DcTracker extends Handler {
                     + enabledChangedReason);
         }
 
-        if (mDataEnabledSettings.isProvisioning()) {
-            Settings.Global.putInt(
-                    mResolver,
-                    Settings.Global.DEVICE_PROVISIONING_MOBILE_DATA_ENABLED,
-                    enable ? 1 : 0);
-            GlobalSettingsHelper.setInt(
-                    mPhone.getContext(),
-                    Settings.Global.MOBILE_DATA,
-                    mPhone.getSubId(),
-                    (enable ? 1 : 0));
-        }
         if (enable) {
             reevaluateDataConnections();
             setupDataOnAllConnectableApns(Phone.REASON_DATA_ENABLED, RetryFailures.ALWAYS);
