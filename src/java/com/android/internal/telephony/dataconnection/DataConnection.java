@@ -929,7 +929,14 @@ public class DataConnection extends StateMachine {
         // the data call setup (because the modem actually thinks the device is roaming).
         boolean allowRoaming = mPhone.getDataRoamingEnabled()
                 || (isModemRoaming && (!mPhone.getServiceState().getDataRoaming()
-                || isUnmeteredApnType));
+                || isUnmeteredApnType))
+                //[FEATURE]-Modify-Begin by shaopan.tang 2022-07-22 [FP4-3806]Support Free/France
+                || (!mPhone.getDataRoamingEnabled() && mPhone.getServiceState().getDataRoaming()
+                     && (mPhone.getServiceState().getOperatorNumeric().equals("20815")
+                         || mPhone.getServiceState().getOperatorNumeric().equals("20816")
+                         || mPhone.getServiceState().getOperatorNumeric().equals("20801")
+                         || mPhone.getServiceState().getOperatorNumeric().equals("20802")));
+                //[FEATURE]-Modify-End by shaopan.tang
 
         String dnn = null;
         byte[] osAppId = null;
