@@ -124,7 +124,7 @@ public class SubscriptionInfoUpdater extends Handler {
     public static final String GERMANY_SMSC = "\"+491722270333\",145";
     public static final String UNITED_KINGDOM_SMSC = "\"+447785016005\",145";
     public static final String SPAIN_SMSC = "\"+34607003110\",145";
-    public static final String ITALY_SMSC = "\"+393492000200\"";
+    public static final String ITALY_SMSC = "\"+393492000200\",145";
     public static final String NETHERLANDS_SMSC = "\"+316540881000\",145";
     public static final String IRELAND_SMSC = "\"+35387699989\",145";
     public static final int GERMANY_MCC_MNC = 26202;
