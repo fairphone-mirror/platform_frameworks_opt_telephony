@@ -3063,6 +3063,7 @@ public class DataConnection extends StateMachine {
                     if (DBG) {
                         log("DcActiveState: EVENT_CONNECT cp=" + cp + " dc=" + DataConnection.this);
                     }
+                    notifyDataConnectionState();// modify by T2M.zhangrenjie for FP4S-154 2022/10/20 
                     notifyConnectCompleted(cp, DataFailCause.NONE,
                             DataCallResponse.HANDOVER_FAILURE_MODE_UNKNOWN, false);
                     retVal = HANDLED;
