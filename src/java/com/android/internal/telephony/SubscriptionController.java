@@ -2054,7 +2054,7 @@ public class SubscriptionController extends ISub.Stub {
         // Now that all security checks passes, perform the operation as ourselves.
         final long identity = Binder.clearCallingIdentity();
         try {
-            if (!isActiveSubId(subId) && !checkEsim(subId)) return 0;
+            //if (!isActiveSubId(subId) && !checkEsim(subId)) return 0;      // modify by T2M.zhangrenjie for FP4S-711 2022/10/31
             List<SubscriptionInfo> allSubInfo = getSubInfo(null, null);
             // if there is no sub in the db, return 0 since subId does not exist in db
             if (allSubInfo == null || allSubInfo.isEmpty()) return 0;
