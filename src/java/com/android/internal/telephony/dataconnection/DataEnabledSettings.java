@@ -527,6 +527,21 @@ public class DataEnabledSettings {
         // modify by T2M.dengxiangyu for FP4-61 2021-04-14
         isDataRoamingEnabled &= configMgr.getConfigForSubId(mPhone.getSubId()).getBoolean(
                 CarrierConfigManager.KEY_CARRIER_DEFAULT_DATA_ROAMING_ENABLED_BOOL);
+
+        //[BUG]-Modify-Begin by shaopan.tang 2022-12-02 [FP4S-773]Disable data roaming when other sims roaming to Orange
+        boolean isOtherSIMsRoamingtoOrange = false;
+        if (mPhone.getServiceState().getOperatorNumeric() != null){
+            isOtherSIMsRoamingtoOrange = mPhone.getServiceState().getDataRoaming()
+                                             && (mPhone.getServiceState().getOperatorNumeric().equals("20801")
+                                                 || mPhone.getServiceState().getOperatorNumeric().equals("20802"));
+        }
+
+        if (isOtherSIMsRoamingtoOrange){
+            log("set isDataRoamingEnabled to false when Other SIMs roaming to Orange");
+            isDataRoamingEnabled = false;
+        }
+        localLog("isDataRoamingEnabled " , isDataRoamingEnabled);
+        //[BUG]-Modify-End by shaopan.tang
         return isDataRoamingEnabled;
     }
 
