@@ -421,6 +421,7 @@ public class CellularNetworkService extends NetworkService {
         private @NonNull NetworkRegistrationInfo getNetworkRegistrationInfo(
                 int domain, int transportType,
                 android.hardware.radio.V1_5.RegStateResult regResult) {
+            log("getNetworkRegistrationInfo(" + (domain == NetworkRegistrationInfo.DOMAIN_PS ? "PS" : "CS") + ")");
 
             // Perform common conversions that aren't domain specific
             final int regState = getRegStateFromHalRegState(regResult.regState);
@@ -448,6 +449,7 @@ public class CellularNetworkService extends NetworkService {
                     LteVopsSupportInfo.LTE_STATUS_NOT_AVAILABLE,
                     LteVopsSupportInfo.LTE_STATUS_NOT_AVAILABLE);
 
+            log("hidl_discriminator: " + regResult.accessTechnologySpecificInfo.getDiscriminator());
             switch (regResult.accessTechnologySpecificInfo.getDiscriminator()) {
                 case android.hardware.radio.V1_5.RegStateResult
                         .AccessTechnologySpecificInfo.hidl_discriminator.cdmaInfo:
