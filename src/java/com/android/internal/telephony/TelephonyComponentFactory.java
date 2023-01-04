@@ -250,7 +250,7 @@ public class TelephonyComponentFactory {
      */
     public void injectTheComponentFactory(XmlResourceParser parser) {
         if (mInjectedComponents != null) {
-            Rlog.d(TAG, "Already injected.");
+            Rlog.i(TAG, "Already injected.");
             return;
         }
 
@@ -459,6 +459,7 @@ public class TelephonyComponentFactory {
 
     public MultiSimSettingController initMultiSimSettingController(Context c,
             SubscriptionController sc) {
+        Rlog.i(TAG, " initMultiSimSettingController ");
         return MultiSimSettingController.init(c, sc);
     }
 
