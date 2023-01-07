@@ -2354,6 +2354,8 @@ public class ServiceStateTracker extends Handler {
             case EVENT_POLL_STATE_OPERATOR: {
                 if (mPhone.isPhoneTypeGsm()) {
                     String opNames[] = (String[]) ar.result;
+                    log("ServiceStateTracker opNames[0] = " +opNames[0]+
+                            ",opNames[1] =  " + opNames[1]);
 
                     if (opNames != null && opNames.length >= 3) {
                         mNewSS.setOperatorAlphaLongRaw(opNames[0]);
