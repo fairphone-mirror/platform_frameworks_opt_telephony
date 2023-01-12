@@ -84,7 +84,6 @@ import android.text.TextUtils;
 import android.util.EventLog;
 import android.util.LocalLog;
 import android.util.Log;
-import android.util.Log;
 import android.util.Pair;
 import android.util.SparseArray;
 import android.util.SparseBooleanArray;
@@ -3987,10 +3986,10 @@ public class ServiceStateTracker extends Handler {
             mNetworkAttachedRegistrants.notifyRegistrants();
             mNitzState.handleNetworkAvailable();
             // modify by T2M.zhang renjie for FP4-3637 22-3-30 begin
-            log("registered,notify signal strength");
-            Message msg = obtainMessage();
-            msg.what = EVENT_POLL_SIGNAL_STRENGTH;
-            sendMessage(msg);
+            //log("registered,notify signal strength");
+            //Message msg = obtainMessage();
+            //msg.what = EVENT_POLL_SIGNAL_STRENGTH;
+            //sendMessage(msg);
             // modify by T2M.zhang renjie for FP4-3637 22-3-30 end
         }
 
@@ -3999,8 +3998,8 @@ public class ServiceStateTracker extends Handler {
             mNitzState.handleNetworkUnavailable();
             // add by T2M.dengxiangyu for FP4-2723 2021-09-06 begin
             log("deregistered, reset and notify signal strength");
-            setSignalStrengthDefaultValues();
-            notifySignalStrength();
+            mPhone.getSignalStrengthController().setSignalStrengthDefaultValues();
+            mPhone.getSignalStrengthController().notifySignalStrength();
             // add by T2M.dengxiangyu for FP4-2723 2021-09-06 end
         }
 
