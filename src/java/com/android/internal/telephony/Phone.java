@@ -2330,7 +2330,7 @@ public abstract class Phone extends Handler implements PhoneInternalInterface {
      *
      * @return effective network type
      */
-    private @TelephonyManager.NetworkTypeBitMask long getEffectiveAllowedNetworkTypes() {
+    public @TelephonyManager.NetworkTypeBitMask long getEffectiveAllowedNetworkTypes() {
         long allowedNetworkTypes = TelephonyManager.getAllNetworkTypesBitmask();
         synchronized (mAllowedNetworkTypesForReasons) {
             for (long networkTypes : mAllowedNetworkTypesForReasons.values()) {

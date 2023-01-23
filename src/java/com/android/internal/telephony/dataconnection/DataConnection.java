@@ -212,7 +212,7 @@ public class DataConnection extends StateMachine {
     // Whether or not the data connection should allocate its own pdu session id
     private boolean mDoAllocatePduSessionId;
 
-    private static AtomicInteger mInstanceNumber = new AtomicInteger(0);
+    protected static AtomicInteger mInstanceNumber = new AtomicInteger(0);
     private AsyncChannel mAc;
 
     // The DCT that's talking to us, we only support one!

@@ -198,7 +198,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
 
     private static final String PROPERTY_IS_VONR_ENABLED = "persist.radio.is_vonr_enabled_";
 
-    static final int RADIO_SERVICE = 0;
+    public static final int RADIO_SERVICE = 0;
     static final int DATA_SERVICE = 1;
     static final int MESSAGING_SERVICE = 2;
     static final int MODEM_SERVICE = 3;
@@ -227,7 +227,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
     /** Radio bug detector instance */
     private RadioBugDetector mRadioBugDetector = null;
 
-    private boolean mIsCellularSupported;
+    protected boolean mIsCellularSupported;
     private RadioResponse mRadioResponse;
     private RadioIndication mRadioIndication;
     private volatile IRadio mRadioProxy = null;
