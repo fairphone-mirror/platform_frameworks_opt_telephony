@@ -3990,6 +3990,7 @@ public class ServiceStateTracker extends Handler {
             //Message msg = obtainMessage();
             //msg.what = EVENT_POLL_SIGNAL_STRENGTH;
             //sendMessage(msg);
+            mPhone.getSignalStrengthController().forceGetSignalStrength();
             // modify by T2M.zhang renjie for FP4-3637 22-3-30 end
         }
 
