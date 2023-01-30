@@ -367,6 +367,11 @@ public class SignalStrengthController extends Handler {
         return mSignalStrength;
     }
 
+    public void forceGetSignalStrength() {
+        log("forceGetSignalStrength() refreshing signal strength.");
+        obtainMessage(EVENT_POLL_SIGNAL_STRENGTH).sendToTarget();
+    }
+
     private boolean shouldRefreshSignalStrength() {
         long curTime = System.currentTimeMillis();
 

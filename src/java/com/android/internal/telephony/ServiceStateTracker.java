@@ -3728,6 +3728,7 @@ public class ServiceStateTracker extends Handler {
         if (hasRegistered) {
             mNetworkAttachedRegistrants.notifyRegistrants();
             mNitzState.handleNetworkAvailable();
+            mPhone.getSignalStrengthController().forceGetSignalStrength();
         }
 
         if (hasDeregistered) {
