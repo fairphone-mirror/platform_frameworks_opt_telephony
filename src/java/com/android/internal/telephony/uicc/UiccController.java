@@ -1438,6 +1438,40 @@ public class UiccController extends Handler {
         return false;
     }
 
+    //Add Begin by cheng-he for FP4-1186 on 2021/07/13
+    public boolean mvnoMatches(IccRecords r, String mvnoType, String mvnoMatchData, int subId) {
+        if (mvnoType.equalsIgnoreCase("spn")) {
+            if ((r.getSpn(subId) != null) &&
+                    r.getSpn(subId).equalsIgnoreCase(mvnoMatchData)) {
+                return true;
+            }
+        } else if (mvnoType.equalsIgnoreCase("imsi")) {
+            String imsiSIM = r.getIMSI();
+            if ((imsiSIM != null) && imsiMatches(mvnoMatchData, imsiSIM)) {
+                return true;
+            }
+        } else if (mvnoType.equalsIgnoreCase("gid")) {
+            String gid1 = r.getGid1();
+            int mvno_match_data_length = mvnoMatchData.length();
+            if ((gid1 != null) && (gid1.length() >= mvno_match_data_length) &&
+                    gid1.substring(0, mvno_match_data_length).equalsIgnoreCase(mvnoMatchData)) {
+                return true;
+            }
+        } else if (mvnoType.equalsIgnoreCase("pnn")) {
+            if ((r.getPnnHomeName() != null) &&
+                    r.getPnnHomeName().equalsIgnoreCase(mvnoMatchData)) {
+                return true;
+            }
+        } else if (mvnoType.equalsIgnoreCase("iccid")) {
+            String iccId = r.getIccId();
+            if ((iccId != null) && iccidMatches(mvnoMatchData, iccId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    //Add End by cheng-he for FP4-1186 on 2021/07/13
+
     /**
      * Set removable eSIM as default.
      * This API is added for test purpose to set removable eSIM as default eUICC.
