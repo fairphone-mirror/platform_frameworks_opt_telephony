@@ -4353,6 +4353,17 @@ public class ServiceStateTracker extends Handler {
         }
 
         String carrierName = mIccRecords != null ? mIccRecords.getServiceProviderName() : "";
+        //[BUG]-Add-Begin by shaopan.tang 2023-02-03 [FP4S-849]Show fraenk in statusbar
+        // For fraenk sim card, statusbar should show fraenk instead of constar
+        // fraenk is mvno for constar, we can distigush from ef_spn in sim
+        String plmn = mSS.getOperatorNumeric();
+        log("getServiceProviderName: carrierName "+ carrierName + " , plmn " + plmn);
+        if (!TextUtils.isEmpty(carrierName) && carrierName.equalsIgnoreCase("fraenk")
+              && !TextUtils.isEmpty(plmn) && plmn.equalsIgnoreCase("26201")){
+            log("getServiceProviderName: return carrierName fraenk");
+            return carrierName;
+        }
+        //[BUG]-Add-End by shaopan.tang
         PersistableBundle config = getCarrierConfig();
         if (config.getBoolean(CarrierConfigManager.KEY_CARRIER_NAME_OVERRIDE_BOOL)
                 || TextUtils.isEmpty(carrierName)) {
