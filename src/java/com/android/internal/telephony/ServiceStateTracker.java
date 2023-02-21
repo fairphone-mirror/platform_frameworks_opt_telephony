@@ -4039,6 +4039,13 @@ public class ServiceStateTracker extends Handler {
         }
 
         String carrierName = mIccRecords != null ? mIccRecords.getServiceProviderName() : "";
+        String plmn = mSS.getOperatorNumeric();
+        log("getServiceProviderName: carrierName "+ carrierName + " , plmn " + plmn);
+        if (!TextUtils.isEmpty(carrierName) && carrierName.equalsIgnoreCase("fraenk")
+              && !TextUtils.isEmpty(plmn) && plmn.equalsIgnoreCase("26201")){
+            log("getServiceProviderName: return carrierName fraenk");
+            return carrierName;
+        }
         if (mCarrierConfig.getBoolean(CarrierConfigManager.KEY_CARRIER_NAME_OVERRIDE_BOOL)
                 || TextUtils.isEmpty(carrierName)) {
             return mCarrierConfig.getString(CarrierConfigManager.KEY_CARRIER_NAME_STRING);
