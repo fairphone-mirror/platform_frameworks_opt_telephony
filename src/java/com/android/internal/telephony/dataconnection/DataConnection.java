@@ -24,7 +24,10 @@ import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageManager.NameNotFoundException;
 import android.content.pm.UserInfo;
@@ -209,7 +212,7 @@ public class DataConnection extends StateMachine {
     // Whether or not the data connection should allocate its own pdu session id
     private boolean mDoAllocatePduSessionId;
 
-    private static AtomicInteger mInstanceNumber = new AtomicInteger(0);
+    protected static AtomicInteger mInstanceNumber = new AtomicInteger(0);
     private AsyncChannel mAc;
 
     // The DCT that's talking to us, we only support one!
@@ -357,6 +360,7 @@ public class DataConnection extends StateMachine {
     /** Class used to track VCN-defined Network policies for this DcNetworkAgent. */
     private final VcnNetworkPolicyChangeListener mVcnPolicyChangeListener =
             new DataConnectionVcnNetworkPolicyChangeListener();
+
 
     // ***** Event codes for driving the state machine, package visible for Dcc
     static final int BASE = Protocol.BASE_DATA_CONNECTION;
@@ -762,6 +766,19 @@ public class DataConnection extends StateMachine {
             lp.setMtu(mtu);
             if (DBG) log("MTU set by config resource to: " + mtu);
         }
+    }
+
+    private boolean isApnTypeDefault() {
+        final String[] types = ApnSetting.getApnTypesStringFromBitmask(
+            mApnSetting.getApnTypeBitmask()).split(",");
+        for (String type : types) {
+            if (type.equals(PhoneConstants.APN_TYPE_DEFAULT)) {
+                return true;
+            } else {
+                continue;
+            }
+        }
+        return false;
     }
 
     //***** Constructor (NOTE: uses dcc.getHandler() as its Handler)
@@ -2410,6 +2427,7 @@ public class DataConnection extends StateMachine {
                     retVal = HANDLED;
                     break;
                 }
+
                 default:
                     if (DBG) {
                         log("DcDefaultState: ignore msg.what=" + getWhatToString(msg.what));

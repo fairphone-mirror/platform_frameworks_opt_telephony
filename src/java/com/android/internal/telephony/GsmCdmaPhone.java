@@ -122,6 +122,7 @@ import com.android.internal.telephony.uicc.UiccPort;
 import com.android.internal.telephony.uicc.UiccProfile;
 import com.android.internal.telephony.uicc.UiccSlot;
 import com.android.internal.telephony.util.ArrayUtils;
+import com.android.internal.telephony.util.QtiImsUtils;
 import com.android.telephony.Rlog;
 
 import java.io.FileDescriptor;
@@ -180,7 +181,7 @@ public class GsmCdmaPhone extends Phone {
     private String mMeid;
     // string to define how the carrier specifies its own ota sp number
     private String mCarrierOtaSpNumSchema;
-    private Boolean mUiccApplicationsEnabled = null;
+    protected Boolean mUiccApplicationsEnabled = null;
     // keeps track of when we have triggered an emergency call due to the ril.test.emergencynumber
     // param being set and we should generate a simulated exit from the modem upon exit of ECbM.
     private boolean mIsTestingEmergencyCallbackMode = false;
@@ -483,7 +484,8 @@ public class GsmCdmaPhone extends Phone {
                 android.Manifest.permission.MODIFY_PHONE_STATE, null, Context.RECEIVER_EXPORTED);
 
         mCDM = new CarrierKeyDownloadManager(this);
-        mCIM = new CarrierInfoManager();
+        mCIM = mTelephonyComponentFactory.inject(CarrierInfoManager.class.getName())
+                .makeCarrierInfoManager(this);
     }
 
     private void initRatSpecific(int precisePhoneType) {
@@ -930,6 +932,14 @@ public class GsmCdmaPhone extends Phone {
     }
 
     @Override
+    public void notifyMigrateUssd(String num, ResultReceiver wrappedCallback)
+            throws UnsupportedOperationException {
+        GsmMmiCode mmi = GsmMmiCode.newFromDialString(num, this,
+                mUiccApplication.get(), wrappedCallback);
+        mPendingMMIs.add(mmi);
+    }
+
+    @Override
     public void registerForSuppServiceNotification(
             Handler h, int what, Object obj) {
         mSsnRegistrants.addUnique(h, what, obj);
@@ -1305,13 +1315,12 @@ public class GsmCdmaPhone extends Phone {
             return false;
         }
 
-        Phone imsPhone = mImsPhone;
-        if (imsPhone != null
-                && imsPhone.getServiceState().getState() == ServiceState.STATE_IN_SERVICE) {
-            return imsPhone.handleInCallMmiCommands(dialString);
-        }
-
         if (!isInCall()) {
+            Phone imsPhone = mImsPhone;
+            if (imsPhone != null
+                    && imsPhone.getServiceState().getState() == ServiceState.STATE_IN_SERVICE) {
+                return imsPhone.handleInCallMmiCommands(dialString);
+            }
             return false;
         }
 
@@ -1363,7 +1372,8 @@ public class GsmCdmaPhone extends Phone {
                 && mImsPhone != null
                 && (mImsPhone.isVoiceOverCellularImsEnabled() || mImsPhone.isWifiCallingEnabled()
                 || (mImsPhone.isVideoEnabled() && VideoProfile.isVideo(dialArgs.videoState)))
-                && (mImsPhone.getServiceState().getState() == ServiceState.STATE_IN_SERVICE);
+                && (mImsPhone.getServiceState().getState() == ServiceState.STATE_IN_SERVICE)
+                && !shallDialOnCircuitSwitch(dialArgs.intentExtras);
     }
 
     public boolean useImsForEmergency() {
@@ -1399,6 +1409,12 @@ public class GsmCdmaPhone extends Phone {
                 CallStateException.ERROR_OUT_OF_SERVICE,
                 "cannot dial conference call in out of service");
         }
+    }
+
+    /* Validate the given extras if the call is for CS domain or not */
+    protected boolean shallDialOnCircuitSwitch(Bundle extras) {
+        return (extras != null && extras.getInt(QtiImsUtils.EXTRA_CALL_DOMAIN,
+                QtiImsUtils.DOMAIN_AUTOMATIC) == QtiImsUtils.DOMAIN_CS);
     }
 
     @Override
@@ -1691,8 +1707,7 @@ public class GsmCdmaPhone extends Phone {
         // Try over IMS if possible.
         Phone imsPhone = mImsPhone;
         if ((imsPhone != null)
-                && ((imsPhone.getServiceState().getState() == ServiceState.STATE_IN_SERVICE)
-                || imsPhone.isUtEnabled())) {
+                && imsPhone.isUtEnabled()) {
             try {
                 logd("handleUssdRequest: attempting over IMS");
                 return imsPhone.handleUssdRequest(ussdRequest, wrappedCallback);
@@ -3481,7 +3496,6 @@ public class GsmCdmaPhone extends Phone {
             }
         }
 
-        reapplyUiccAppsEnablementIfNeeded(ENABLE_UICC_APPS_MAX_RETRIES);
     }
 
     private void processIccRecordEvents(int eventCode) {
@@ -4416,7 +4430,11 @@ public class GsmCdmaPhone extends Phone {
         if (subInfo == null || TextUtils.isEmpty(subInfo.getCountryIso())) {
             return null;
         }
-        return subInfo.getCountryIso().toUpperCase();
+        final String country = subInfo.getCountryIso();
+        if (country == null) {
+            return null;
+        }
+        return country.toUpperCase();
     }
 
     public void notifyEcbmTimerReset(Boolean flag) {
@@ -4676,7 +4694,7 @@ public class GsmCdmaPhone extends Phone {
         updateUiTtyMode(ttyMode);
     }
 
-    private void reapplyUiccAppsEnablementIfNeeded(int retries) {
+    protected void reapplyUiccAppsEnablementIfNeeded(int retries) {
         UiccSlot slot = mUiccController.getUiccSlotForPhone(mPhoneId);
 
         // If no card is present or we don't have mUiccApplicationsEnabled yet, do nothing.

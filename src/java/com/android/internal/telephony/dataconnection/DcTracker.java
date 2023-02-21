@@ -47,6 +47,7 @@ import android.content.SharedPreferences;
 import android.content.res.Resources;
 import android.database.ContentObserver;
 import android.database.Cursor;
+import android.hardware.radio.V1_5.ApnTypes;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.NetworkAgent;
@@ -336,6 +337,9 @@ public class DcTracker extends Handler {
 
     private AsyncChannel mReplyAc = new AsyncChannel();
 
+    /* Track Data RAT changes */
+    private int mCurrentDataRat = ServiceState.RIL_RADIO_TECHNOLOGY_UNKNOWN;
+
     private final LocalLog mDataRoamingLeakageLog = new LocalLog(32);
     private final LocalLog mApnSettingsInitializationLog = new LocalLog(32);
 
@@ -559,7 +563,7 @@ public class DcTracker extends Handler {
         String apnType = apnContextforRetry.getApnType();
         String reason =  apnContextforRetry.getReason();
 
-        if (!SubscriptionManager.isValidSubscriptionId(subId) || (subId != phoneSubId)) {
+        if (subId != phoneSubId) {
             log("onDataReconnect: invalid subId");
             return;
         }
@@ -1309,6 +1313,10 @@ public class DcTracker extends Handler {
         setupDataOnAllConnectableApns(Phone.REASON_DATA_ATTACHED, RetryFailures.ALWAYS);
     }
 
+    protected boolean getAttachedStatus() {
+        return mAttached.get();
+    }
+
     /**
      * Check if it is allowed to make a data connection (without checking APN context specific
      * conditions).
@@ -1349,7 +1357,7 @@ public class DcTracker extends Handler {
 
         // Step 1: Get all environment conditions.
         final boolean internalDataEnabled = mDataEnabledSettings.isInternalDataEnabled();
-        boolean attachedState = mAttached.get();
+        boolean attachedState = getAttachedStatus();
         boolean desiredPowerState = mPhone.getServiceStateTracker().getDesiredPowerState();
         boolean radioStateFromCarrier = mPhone.getServiceStateTracker().getPowerStateFromCarrier();
         // TODO: Remove this hack added by ag/641832.
@@ -1691,8 +1699,18 @@ public class DcTracker extends Handler {
         apnContext.setConcurrentVoiceAndDataAllowed(mPhone.getServiceStateTracker()
                 .isConcurrentVoiceAndDataAllowed());
         if (apnContext.getState() == DctConstants.State.IDLE) {
+            String requestedApnType = apnContext.getApnType();
+            /*when UICC card is not present, add default emergency apn to apnsettings
+              only if emergency apn is not present.
+            */
+            if(requestedApnType.equals(PhoneConstants.APN_TYPE_EMERGENCY)){
+                if(mAllApnSettings == null){
+                    mAllApnSettings = new ArrayList<ApnSetting>();
+                }
+                addDefaultApnSettingsAsNeeded();
+            }
             ArrayList<ApnSetting> waitingApns =
-                    buildWaitingApns(apnContext.getApnType(), radioTech);
+                    buildWaitingApns(requestedApnType, radioTech);
             if (waitingApns.isEmpty()) {
                 String str = "trySetupData: X No APN found retValue=false";
                 if (DBG) log(str);
@@ -1901,8 +1919,13 @@ public class DcTracker extends Handler {
         sendHandoverCompleteMessages(apnContext.getApnTypeBitmask(), false, false);
 
         // Make sure reconnection alarm is cleaned up if there is no ApnContext
-        // associated to the connection.
-        if (dataConnection != null) {
+        // associated to the connection.The only exception is if APN is throttled.
+        boolean isApnThrottled = false;
+        long retryTime = mDataThrottler.getRetryTime(apnContext.getApnTypeBitmask());
+        if (retryTime > SystemClock.elapsedRealtime()) {
+            isApnThrottled = true;
+        }
+        if (dataConnection != null && !isApnThrottled) {
             cancelReconnect(apnContext);
         }
         str = "cleanUpConnectionInternal: X detach=" + detach + " reason="
@@ -2491,6 +2514,7 @@ public class DcTracker extends Handler {
 
         mAutoAttachEnabled.set(false);
         setDefaultPreferredApnIfNeeded();
+        mDataEnabledSettings.setDefaultMobileDataEnabled();
         read5GConfiguration();
         registerSettingsObserver();
         SubscriptionPlan[] plans = mNetworkPolicyManager.getSubscriptionPlans(
@@ -2539,8 +2563,8 @@ public class DcTracker extends Handler {
         }
     }
 
-    private void onSimAbsent() {
-        if (DBG) log("onSimAbsent");
+    private void cleanUpConnectionsAndClearApnSettings() {
+        if (DBG) log("reset APN List and clean up data connections");
 
         mConfigReady = false;
         cleanUpAllConnectionsInternal(true, Phone.REASON_SIM_NOT_READY);
@@ -2548,6 +2572,12 @@ public class DcTracker extends Handler {
         mAutoAttachOnCreationConfig = false;
         // Clear auto attach as modem is expected to do a new attach once SIM is ready
         mAutoAttachEnabled.set(false);
+    }
+
+    private void onSimAbsent() {
+        if (DBG) log("onSimAbsent");
+
+        cleanUpConnectionsAndClearApnSettings();
         // In no-sim case, we should still send the emergency APN to the modem, if there is any.
         createAllApnList();
         setDataProfilesAsNeeded();
@@ -2562,6 +2592,9 @@ public class DcTracker extends Handler {
 
         if (mSimState == TelephonyManager.SIM_STATE_ABSENT) {
             onSimAbsent();
+        } else if (mSimState == TelephonyManager.SIM_STATE_NOT_READY) {
+        /*After SIM REFRESH, SIM records might get disposed so APNs need to be reset.*/
+            cleanUpConnectionsAndClearApnSettings();
         } else if (mSimState == TelephonyManager.SIM_STATE_LOADED) {
             mDataThrottler.reset();
             if (mConfigReady) {
@@ -2889,6 +2922,37 @@ public class DcTracker extends Handler {
             setupDataOnAllConnectableApns(Phone.REASON_SINGLE_PDN_ARBITRATION,
                     RetryFailures.ALWAYS);
         }
+
+        String apnString = ApnSetting.getApnTypeString(apnType);
+        ApnSetting setting = getActiveApnSetting(apnString);
+        if (setting == null) {
+            log("Apn setting is null");
+            return;
+        }
+
+        boolean allRequestsReleased = true;
+        boolean isApnTypeInternet = false;
+
+        for (int mApnType : setting.getApnTypes()) {
+            if (ApnSetting.TYPE_DEFAULT == mApnType) {
+                isApnTypeInternet = true;
+            }
+            if (mApnType != apnType) {
+                ApnContext mApnContext = mApnContextsByType.get(mApnType);
+                if (mApnContext != null && mApnContext.getNetworkRequests().size() > 0) {
+                    log("disableApn: Pending NetworkRequests on this ApnContext");
+                    allRequestsReleased = false;
+                }
+            }
+        }
+
+        if (allRequestsReleased && isApnTypeInternet) {
+            DataConnection dc = apnContext.getDataConnection();
+            if (dc != null && dc.getNetworkAgent() != null) {
+                if (DBG) log("unregister NetworkAgent");
+                dc.getNetworkAgent().unregister();
+            }
+        }
     }
 
     /**
@@ -3168,6 +3232,9 @@ public class DcTracker extends Handler {
                 // A connection is setup
                 apnContext.setState(DctConstants.State.CONNECTED);
 
+                // Reset the waiting apns, so that the accumulated retry count gets cleared.
+                apnContext.setWaitingApns(apnContext.getWaitingApns());
+
                 checkDataRoamingStatus(false);
 
                 boolean isProvApn = apnContext.isProvisioningApn();
@@ -3398,11 +3465,18 @@ public class DcTracker extends Handler {
             // This also helps in any external dependency to turn off the context.
             if (DBG) log("onDisconnectDone: attached, ready and retry after disconnect");
 
+            long remainingRetryTime = 0;
+            long retryTime = mDataThrottler.getRetryTime(apnContext.getApnTypeBitmask());
+            if (retryTime > SystemClock.elapsedRealtime()) {
+                remainingRetryTime = retryTime - SystemClock.elapsedRealtime();
+            }
             // See if there are still handover request pending that we need to retry handover
             // after previous data gets disconnected.
             if (isHandoverPending(apnContext.getApnTypeBitmask())) {
                 if (DBG) log("Handover request pending. Retry handover immediately.");
                 startReconnect(0, apnContext, REQUEST_TYPE_HANDOVER);
+            } else if (remainingRetryTime > 0) {
+                startReconnect(remainingRetryTime, apnContext, REQUEST_TYPE_NORMAL);
             } else {
                 long delay = apnContext.getRetryAfterDisconnectDelay();
                 if (delay > 0) {
@@ -3784,6 +3858,25 @@ public class DcTracker extends Handler {
             }
         }
 
+        if (requestedApnType.equals(PhoneConstants.APN_TYPE_DEFAULT) && mPreferredApn == null) {
+            ApnContext apnContext = mApnContextsByType.get(ApnSetting.TYPE_DEFAULT);
+            // If restored to default APN, the APN ID might be changed.
+            // Here reset with the same APN added newly.
+            if (apnContext != null && apnContext.getApnSetting() != null
+                    && apnContext.getState() == DctConstants.State.CONNECTED) {
+                for (ApnSetting apnSetting : apnList) {
+                    if (apnSetting.equals(apnContext.getApnSetting(),
+                            mPhone.getServiceState().getDataRoamingFromRegistration())) {
+                        if (DBG) log("buildWaitingApns: reset preferred APN to "
+                                + apnSetting);
+                        mPreferredApn = apnSetting;
+                        setPreferredApn(mPreferredApn.getId());
+                        break;
+                    }
+                }
+            }
+        }
+
         if (DBG) log("buildWaitingApns: " + apnList.size() + " APNs in the list: " + apnList);
         return apnList;
     }
@@ -3956,11 +4049,16 @@ public class DcTracker extends Handler {
                 break;
 
             case DctConstants.EVENT_DATA_RAT_CHANGED:
-                if (getDataRat() == ServiceState.RIL_RADIO_TECHNOLOGY_UNKNOWN) {
+                int previousDataRat = mCurrentDataRat;
+                mCurrentDataRat = getDataRat();
+                if (mCurrentDataRat == ServiceState.RIL_RADIO_TECHNOLOGY_UNKNOWN ||
+                        mCurrentDataRat == previousDataRat) {
                     // unknown rat is an exception for data rat change. It's only received when out
                     // of service and is not applicable for apn bearer bitmask. We should bypass the
                     // check of waiting apn list and keep the data connection on, and no need to
                     // setup a new one.
+                    if (DBG) log("Data RAT is unknown or no change, mCurrentDataRat=" +
+                            mCurrentDataRat);
                     break;
                 }
                 cleanUpConnectionsOnUpdatedApns(false, Phone.REASON_NW_TYPE_CHANGED);
@@ -4767,7 +4865,27 @@ public class DcTracker extends Handler {
         boolean isEmergencyApnConfigured = false;
         boolean isImsApnConfigured = false;
 
+        String operator = mPhone.getOperatorNumeric();
+        //Add default apn setting for ia if no APN is present.
+        if (mAllApnSettings.isEmpty()) {
+            mAllApnSettings.add(new ApnSetting.Builder()
+                .setOperatorNumeric(operator)
+                .setApnName("default")
+                .setApnTypeBitmask(ApnTypes.IA)
+                .setEntryName("DEFAULT IA")
+                .setAuthType(ApnSetting.TYPE_IA)
+                .setProtocol(ApnSetting.PROTOCOL_IPV4V6)
+                .setRoamingProtocol(ApnSetting.PROTOCOL_IPV4V6)
+                .setCarrierEnabled(true)
+                .setApnSetId(Telephony.Carriers.MATCH_ALL_APN_SET_ID)
+                .setCarrierId(TelephonyManager.UNKNOWN_CARRIER_ID)
+                .setSkip464Xlat(Telephony.Carriers.SKIP_464XLAT_DEFAULT)
+                .build());
+            log("default IA empty(null) apn is created");
+        }
+
         for (ApnSetting apn : mAllApnSettings) {
+            if (apn == null) continue;
             if (apn.canHandleType(ApnSetting.TYPE_EMERGENCY)) {
                 isEmergencyApnConfigured = true;
             }

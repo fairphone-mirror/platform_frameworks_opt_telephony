@@ -112,6 +112,7 @@ import com.android.internal.telephony.IccCardConstants;
 import com.android.internal.telephony.LocaleTracker;
 import com.android.internal.telephony.Phone;
 import com.android.internal.telephony.PhoneConstants;
+import com.android.internal.telephony.PhoneFactory;
 import com.android.internal.telephony.ServiceStateTracker;
 import com.android.internal.telephony.SubscriptionController;
 import com.android.internal.telephony.d2d.RtpTransport;
@@ -125,6 +126,7 @@ import com.android.internal.telephony.metrics.CallQualityMetrics;
 import com.android.internal.telephony.metrics.TelephonyMetrics;
 import com.android.internal.telephony.nano.TelephonyProto.TelephonyCallSession;
 import com.android.internal.telephony.nano.TelephonyProto.TelephonyCallSession.Event.ImsCommand;
+import com.android.internal.telephony.util.QtiImsUtils;
 import com.android.internal.telephony.util.TelephonyUtils;
 import com.android.internal.util.IndentingPrintWriter;
 import com.android.telephony.Rlog;
@@ -245,8 +247,10 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
                         ImsPhoneCallTracker.this,
                         (isUnknown ? mForegroundCall : mRingingCall), isUnknown);
 
-                // If there is an active call.
-                if (mForegroundCall.hasConnections()) {
+                boolean isPseudoDsdaCall = isPseudoDsdaCall();
+                conn.setActiveCallDisconnectedOnAnswer(isPseudoDsdaCall);
+                // If there is an active call and incoming call is not a Psuedo Dsda call.
+                if (mForegroundCall.hasConnections() && !isPseudoDsdaCall) {
                     ImsCall activeCall = mForegroundCall.getFirstConnection().getImsCall();
                     if (activeCall != null && imsCall != null) {
                         // activeCall could be null if the foreground call is in a disconnected
@@ -488,7 +492,7 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
 
     private static final int HANDOVER_TO_WIFI_TIMEOUT_MS = 60000; // ms
 
-    private static final int TIMEOUT_REDIAL_WIFI_E911_MS = 10000;
+    private static final int TIMEOUT_REDIAL_WIFI_E911_MS = 20000;
 
     private static final int TIMEOUT_PARTICIPANT_CONNECT_TIME_CACHE_MS = 60000; //ms
 
@@ -931,6 +935,11 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
      */
     private Map<ImsReasonInfoKeyPair, Integer> mImsReasonCodeMap = new ArrayMap<>();
 
+     /**
+     * Carrier configuration option which indicates whether the carrier supports the hold
+     * command while in an IMS call
+     */
+    private boolean mAllowHoldingCall = true;
 
     /**
       * Carrier configuration option which specifies how the carrier handles USSD request.
@@ -1624,6 +1633,23 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
     }
 
     /**
+     * Determines if the device will respect the value of the
+     * {@link CarrierConfigManager#KEY_ALLOW_HOLD_IN_IMS_CALL_BOOL} configuration option.
+     *
+     * @return {@code false} if the device always supports holding IMS calls, {@code true} if it
+     *      will use {@link CarrierConfigManager#KEY_ALLOW_HOLD_IN_IMS_CALL_BOOL} to determine if
+     *      hold is supported.
+     */
+    private boolean doesDeviceRespectHoldCarrierConfig() {
+        Phone phone = getPhone();
+        if (phone == null) {
+            return true;
+        }
+        return phone.getContext().getResources().getBoolean(
+                com.android.internal.R.bool.config_device_respects_hold_carrier_config);
+    }
+
+    /**
      * Caches frequently used carrier configuration items locally and notifies ImsService of new
      * configuration if the subId is valid (there is an active sub ID loaded).
      *
@@ -1726,6 +1752,8 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
         mSupportSdpForRtpHeaderExtensions = carrierConfig.getBoolean(
                 CarrierConfigManager
                         .KEY_SUPPORTS_SDP_NEGOTIATION_OF_D2D_RTP_HEADER_EXTENSIONS_BOOL);
+        mAllowHoldingCall = carrierConfig.getBoolean(
+                CarrierConfigManager.KEY_ALLOW_HOLD_IN_IMS_CALL_BOOL);
 
         if (mPhone.getContext().getResources().getBoolean(
                 com.android.internal.R.bool.config_allow_ussd_over_ims)) {
@@ -2068,6 +2096,7 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
                 && mRingingCall.getState() == ImsPhoneCall.State.WAITING;
         if (switchingWithWaitingCall) {
             ImsCall callToHold = mForegroundCall.getImsCall();
+            mCallExpectedToResume = mRingingCall.getImsCall();
             HoldSwapState oldHoldState = mHoldSwitchingState;
             mHoldSwitchingState = HoldSwapState.HOLDING_TO_ANSWER_INCOMING;
             ImsCall callExpectedToResume = mCallExpectedToResume;
@@ -2530,6 +2559,10 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
         if (DBG) log("sendDtmf");
 
         ImsCall imscall = mForegroundCall.getImsCall();
+        if (imscall == null) {
+            log("sendDtmf : ring call");
+            imscall =  mRingingCall.getImsCall();
+        }
         if (imscall != null) {
             imscall.sendDtmf(c, result);
         }
@@ -2540,10 +2573,14 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
         if (DBG) log("startDtmf");
 
         ImsCall imscall = mForegroundCall.getImsCall();
+        if (imscall == null) {
+            log("startDtmf : ring call");
+            imscall =  mRingingCall.getImsCall();
+        }
         if (imscall != null) {
             imscall.startDtmf(c);
         } else {
-            loge("startDtmf : no foreground call");
+            loge("startDtmf : no foreground or ringing call");
         }
     }
 
@@ -2552,10 +2589,14 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
         if (DBG) log("stopDtmf");
 
         ImsCall imscall = mForegroundCall.getImsCall();
+        if (imscall == null) {
+            log("stopDtmf : ring call");
+            imscall =  mRingingCall.getImsCall();
+        }
         if (imscall != null) {
             imscall.stopDtmf();
         } else {
-            loge("stopDtmf : no foreground call");
+            loge("stopDtmf : no foreground or ringing call");
         }
     }
 
@@ -3092,7 +3133,7 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
             case ImsReasonInfo.CODE_MEDIA_NO_DATA:
                 return DisconnectCause.MEDIA_TIMEOUT;
 
-            case ImsReasonInfo.CODE_UNSPECIFIED:
+            case ImsReasonInfo.CODE_RADIO_INTERNAL_ERROR:
                 if (mPhone.getDefaultPhone().getServiceStateTracker().mRestrictedState
                         .isCsRestricted()) {
                     return DisconnectCause.CS_RESTRICTED;
@@ -3414,8 +3455,11 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
                 conn.setImsReasonInfo(reasonInfo);
             }
 
+            boolean isEmergencySrvCategoryPresent = !TextUtils.isEmpty(imsCall.getCallProfile()
+                    .getCallExtra(QtiImsUtils.EXTRA_EMERGENCY_SERVICE_CATEGORY));
+
             if (reasonInfo.getCode() == ImsReasonInfo.CODE_SIP_ALTERNATE_EMERGENCY_CALL
-                    && mAutoRetryFailedWifiEmergencyCall) {
+                    && mAutoRetryFailedWifiEmergencyCall && isEmergencySrvCategoryPresent) {
                 Pair<ImsCall, ImsReasonInfo> callInfo = new Pair<>(imsCall, reasonInfo);
                 mPhone.getDefaultPhone().mCi.registerForOn(ImsPhoneCallTracker.this,
                         EVENT_REDIAL_WIFI_E911_CALL, callInfo);
@@ -3448,21 +3492,39 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
                 // If we are the in midst of swapping FG and BG calls and the call that was
                 // terminated was the one that we expected to resume, we need to swap the FG and
                 // BG calls back.
-                if (imsCall == mCallExpectedToResume) {
-                    if (DBG) {
-                        log("onCallTerminated: switching " + mForegroundCall + " with "
-                                + mBackgroundCall);
-                    }
-                    mForegroundCall.switchWith(mBackgroundCall);
-                }
-                // This call terminated in the midst of a switch after the other call was held, so
-                // resume it back to ACTIVE state since the switch failed.
-                log("onCallTerminated: foreground call in state " + mForegroundCall.getState() +
-                        " and ringing call in state " + (mRingingCall == null ? "null" :
+                log("onCallTerminated: foreground call in state : " + mForegroundCall.getState() +
+                        " , background call in state : " + mBackgroundCall.getState() +
+                        " and ringing call in state : " + (mRingingCall == null ? "null" :
                         mRingingCall.getState().toString()));
-
-                sendEmptyMessage(EVENT_RESUME_NOW_FOREGROUND_CALL);
-                mHoldSwitchingState = HoldSwapState.INACTIVE;
+                if (imsCall == mCallExpectedToResume) {
+                    if (!mBackgroundCall.getImsCall().isPendingHold()) {
+                        //Switch the calls only if the background call is not in a PENDING_HOLD
+                        //state. Otherwise resuming the background call will anyways fail
+                        //and we would have incorrectly switched the calls. The user won't be able
+                        //to resume the held call later on.
+                        if (DBG) {
+                            log("onCallTerminated: switching " + mForegroundCall + " with "
+                                    + mBackgroundCall);
+                        }
+                        // This call terminated in the midst of a switch after the other call was
+                        // held, so resume it back to ACTIVE state since the switch failed.
+                        mForegroundCall.switchWith(mBackgroundCall);
+                        sendEmptyMessage(EVENT_RESUME_NOW_FOREGROUND_CALL);
+                        mHoldSwitchingState = HoldSwapState.INACTIVE;
+                    } else {
+                        log("onCallTerminated: backgroung call has a PENDING_HOLD action in " +
+                                "progress and cannot be resumed. Avoid switching the fg and bg "+
+                                "calls and dont send EVENT_RESUME_NOW_FOREGROUND_CALL");
+                        //Since the foreground call has ended and the background call
+                        //is in PENDING_HOLD state
+                        mHoldSwitchingState = HoldSwapState.PENDING_SINGLE_CALL_HOLD;
+                    }
+                } else {
+                    // The call which was put on hold and not expected to resume got terminated.
+                    // Just resume the foreground call as is done currently.
+                    sendEmptyMessage(EVENT_RESUME_NOW_FOREGROUND_CALL);
+                    mHoldSwitchingState = HoldSwapState.INACTIVE;
+                }
                 mCallExpectedToResume = null;
                 logHoldSwapState("onCallTerminated swap active and hold case");
             } else if (mHoldSwitchingState == HoldSwapState.PENDING_SINGLE_CALL_UNHOLD
@@ -3474,12 +3536,28 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
                 // Check to see which call got terminated. If it's the one that was gonna get held,
                 // ignore it. If it's the one that was gonna get answered, restore the one that
                 // possibly got held.
-                if (imsCall == mCallExpectedToResume) {
+                // If holding the active call is still in progress when the waiting call terminates
+                // resume the held call in onCallHeld. Else resume the call here.
+                if ((imsCall == mCallExpectedToResume) &&
+                            mBackgroundCall.getState() == ImsPhoneCall.State.HOLDING) {
                     mForegroundCall.switchWith(mBackgroundCall);
                     mCallExpectedToResume = null;
                     mHoldSwitchingState = HoldSwapState.INACTIVE;
                     logHoldSwapState("onCallTerminated hold to answer case");
                     sendEmptyMessage(EVENT_RESUME_NOW_FOREGROUND_CALL);
+                } else if (!mBackgroundCall.getState().isAlive() &&
+                        mRingingCall.getState() == ImsPhoneCall.State.WAITING) {
+                    // Answer ringing call only if user accepted the waiting call received on top
+                    // of ACTIVE call and call to be HELD being terminated and received call END
+                    // before HOLD response. If onCallHoldFailed is received before call END then
+                    // ringing call will be answered in onCallHoldFailed.
+
+                    // Do not trigger answer for ringing call if background call is alive which will
+                    // be the case for accepting third incoming call. In case of third incoming call
+                    // HOLD call will be ended first so need to check for background call here
+                    // explicitly to avoid sending ANSWER for third incoming call before ACTIVE call
+                    // becomes HELD.
+                    sendEmptyMessage(EVENT_ANSWER_WAITING_CALL);
                 }
             } else if (mHoldSwitchingState == HoldSwapState.HOLDING_TO_DIAL_OUTGOING) {
                 // The call that we were gonna hold might've gotten terminated. If that's the case,
@@ -3547,6 +3625,27 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
                         dialPendingMO();
                         mHoldSwitchingState = HoldSwapState.INACTIVE;
                         logHoldSwapState("onCallHeld hold to dial");
+                    }  else if (mHoldSwitchingState == HoldSwapState.PENDING_SINGLE_CALL_HOLD
+                            && doesDeviceRespectHoldCarrierConfig() && !mAllowHoldingCall) {
+                        // In this case since holding/unholding call is not allowed from UI we are
+                        // resuming the call which is currently in background.
+                        // The current fix assumes that holdActiveCall() which also sets
+                        // mHoldSwitchingState to HoldSwapState.PENDING_SINGLE_CALL_HOLD
+                        // will only be called from UI and not from framework.
+                        mForegroundCall.switchWith(mBackgroundCall);
+                        sendEmptyMessage(EVENT_RESUME_NOW_FOREGROUND_CALL);
+                        mHoldSwitchingState = HoldSwapState.INACTIVE;
+                        logHoldSwapState("onCallHeld auto resume");
+                    } else if (mRingingCall.getState() == ImsPhoneCall.State.IDLE
+                              && mHoldSwitchingState == HoldSwapState.HOLDING_TO_ANSWER_INCOMING) {
+                        //Handle the case where waiting call gets terminated while HOLDING of ACTIVE
+                        //call is still in progress and the held call is not resumed in
+                        //onCallTerminated.
+                        mForegroundCall.switchWith(mBackgroundCall);
+                        sendEmptyMessage(EVENT_RESUME_NOW_FOREGROUND_CALL);
+                        mHoldSwitchingState = HoldSwapState.INACTIVE;
+                        mCallExpectedToResume = null;
+                        logHoldSwapState("onCallHeld premature termination of waiting call");
                     } else {
                         // In this case there will be no call resumed, so we can assume that we
                         // are done switching fg and bg calls now.
@@ -3664,6 +3763,9 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
 
         @Override
         public void onCallResumeFailed(ImsCall imsCall, ImsReasonInfo reasonInfo) {
+            log("onCallResumeFailed : mHoldSwitchingState = " + mHoldSwitchingState
+                    + " fg state = " + mForegroundCall.getState() + " bg state = "
+                    + mBackgroundCall.getState());
             if (mHoldSwitchingState == HoldSwapState.SWAPPING_ACTIVE_AND_HELD
                     || mHoldSwitchingState
                     == HoldSwapState.PENDING_RESUME_FOREGROUND_AFTER_FAILURE) {
@@ -3699,6 +3801,14 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
                     Rlog.w(LOG_TAG, "onCallResumeFailed: got a resume failed for a different call"
                             + " in the single call unhold case");
                 }
+            } else if (mHoldSwitchingState == HoldSwapState.INACTIVE &&
+                    mForegroundCall.getState() == ImsPhoneCall.State.HOLDING &&
+                    mBackgroundCall.getState() == ImsPhoneCall.State.IDLE) {
+                // When resume request fails, make sure the holding call is moved to background
+                if (DBG) {
+                    log("onCallResumeFailed: resume failed. switch fg and bg calls");
+                }
+                mForegroundCall.switchWith(mBackgroundCall);
             }
             mPhone.notifySuppServiceFailed(Phone.SuppService.RESUME);
             mMetrics.writeOnImsCallResumeFailed(mPhone.getPhoneId(), imsCall.getCallSession(),
@@ -4179,8 +4289,12 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
             if (imsCall == mUssdSession) {
                 mUssdSession = null;
                 if (mPendingUssd != null) {
-                    CommandException ex =
-                            new CommandException(CommandException.Error.GENERIC_FAILURE);
+                    //TODO: Update with USSD CSFB related ImsReasonInfo.
+                    CommandException.Error err =
+                            reasonInfo.getCode() == ImsReasonInfo.CODE_UT_NOT_SUPPORTED ?
+                                    CommandException.Error.NO_NETWORK_FOUND :
+                                    CommandException.Error.GENERIC_FAILURE;
+                    CommandException ex = new CommandException(err);
                     AsyncResult.forMessage(mPendingUssd, null, ex);
                     mPendingUssd.sendToTarget();
                     mPendingUssd = null;
@@ -4204,6 +4318,13 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
                 case ImsCall.USSD_MODE_NOTIFY:
                     ussdMode = CommandsInterface.USSD_MODE_NOTIFY;
                     break;
+            }
+
+            if (ussdMode != CommandsInterface.USSD_MODE_REQUEST ||
+                TextUtils.isEmpty(ussdMessage)) {
+                //close mUssdSession
+                mUssdSession.close();
+                mUssdSession = null;
             }
 
             mPhone.onIncomingUSSD(ussdMode, ussdMessage);
