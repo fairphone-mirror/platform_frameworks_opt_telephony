@@ -465,17 +465,6 @@ public class SubscriptionInfoUpdater extends Handler {
                 mSubscriptionController.notifySubscriptionInfoChanged();
             }
         });
-
-        //[BUG]-Modify-Begin by shaopan.tang 2021-08-11 [FP4-2444]No esim prompt when doing factory reset
-        if (1 == phoneId){
-            // mark the eUICC as provisioned so it appears in settings UI as appropriate.
-            Settings.Global.putInt(
-                sContext.getContentResolver(),
-                Settings.Global.EUICC_PROVISIONED,
-                1);
-        }
-        //[BUG]-Modify-End by shaopan.tang
-
         broadcastSimStateChanged(phoneId, IccCardConstants.INTENT_VALUE_ICC_READY, null);
         broadcastSimCardStateChanged(phoneId, TelephonyManager.SIM_STATE_PRESENT);
         broadcastSimApplicationStateChanged(phoneId, TelephonyManager.SIM_STATE_NOT_READY);
