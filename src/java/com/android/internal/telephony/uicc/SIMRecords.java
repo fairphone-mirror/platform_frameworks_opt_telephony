@@ -1900,7 +1900,9 @@ public class SIMRecords extends IccRecords {
                     // The first byte is display condition.
                     mCarrierNameDisplayCondition =
                             convertSpnDisplayConditionToBitmask(data[0] & 0xff);
-
+                    // add EF_SPN log on FP5-647        
+                    log("Load EF_SPN: spn from sim: " + IccUtils.adnStringFieldToString(
+                                data, 1, data.length - 1));
                     setServiceProviderName(IccUtils.adnStringFieldToString(
                                 data, 1, data.length - 1));
                     // for card double-check and brand override
