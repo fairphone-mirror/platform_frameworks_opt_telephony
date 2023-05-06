@@ -2526,6 +2526,22 @@ public abstract class Phone extends Handler implements PhoneInternalInterface {
 
         int filteredRaf = (int) (modemRaf & getEffectiveAllowedNetworkTypes());
 
+        // add for FP4S-982 begin
+        TelephonyManager teleManager = (TelephonyManager) getContext().getSystemService(
+                Context.TELEPHONY_SERVICE);
+        logd("setAllowedNetworkTypes: oper = " + teleManager.getSimOperatorNumericForPhone(mPhoneId)
+                + " roaming = " + teleManager.isNetworkRoaming(getSubId()));
+        if (teleManager.getSimOperatorNumericForPhone(mPhoneId).startsWith("466")
+                && teleManager.isNetworkRoaming(getSubId())) {
+            logd("setAllowedNetworkTypes: when roaming add 2G to filteredRafBitMask: " + filteredRaf
+                    + ", filteredRaf: " + TelephonyManager.convertNetworkTypeBitmaskToString(filteredRaf));
+            filteredRaf = filteredRaf
+                    | RadioAccessFamily.RAF_GSM
+                    | RadioAccessFamily.RAF_GPRS
+                    | RadioAccessFamily.RAF_EDGE;
+        }
+        // add for FP4S-982 end
+
         logd("setAllowedNetworkTypes: modemRafBitMask = " + modemRaf
                 + " ,modemRaf = " + TelephonyManager.convertNetworkTypeBitmaskToString(modemRaf)
                 + " ,filteredRafBitMask = " + filteredRaf
