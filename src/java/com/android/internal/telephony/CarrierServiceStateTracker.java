@@ -408,7 +408,8 @@ public class CarrierServiceStateTracker extends Handler {
                 .setSmallIcon(com.android.internal.R.drawable.stat_sys_warning)
                 .setColor(context.getResources().getColor(
                        com.android.internal.R.color.system_notification_accent_color));
-        getNotificationManager(context).notify(notificationType.getTypeId(), builder.build());
+        getNotificationManager(context).notify(notificationType.getNotificationTag(),
+                notificationType.getNotificationId(), builder.build());
     }
 
     /**
