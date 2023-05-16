@@ -315,6 +315,7 @@ public class CarrierDisplayNameResolver {
         String plmn = null;
         if (isRoaming()) {
             plmn = registeredPlmnName;
+            spn = ""; // modify for FP5-1224, show PLMN if roaming
         } else {
             if (efOpl.isEmpty()) {
                 // If the EF_OPL is not present, then the first record in EF_PNN is used for the
