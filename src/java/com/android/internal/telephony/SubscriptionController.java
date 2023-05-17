@@ -2066,7 +2066,7 @@ public class SubscriptionController extends ISub.Stub {
         // Now that all security checks passes, perform the operation as ourselves.
         final long identity = Binder.clearCallingIdentity();
         try {
-            if (!isActiveSubId(subId)) return 0;
+            if (!isActiveSubId(subId) && !checkEsim(subId)) return 0;//Modify by shaopan.tang 2023-05-17 FP5-624 set nickname when esim disabled
             List<SubscriptionInfo> allSubInfo = getSubInfo(null, null);
             // if there is no sub in the db, return 0 since subId does not exist in db
             if (allSubInfo == null || allSubInfo.isEmpty()) return 0;
@@ -2138,6 +2138,16 @@ public class SubscriptionController extends ISub.Stub {
             Binder.restoreCallingIdentity(identity);
         }
     }
+
+    //Modify Begin by shaopan.tang 2023-05-17 FP5-624 set nickname when esim disabled
+    private boolean checkEsim(int subId){
+        SubscriptionInfo sub = getSubscriptionInfo(subId);
+        if (sub != null && sub.isEmbedded()) {
+            return true;
+        }
+        return false;
+    }
+    //Modify End by shaopan.tang
 
     /**
      * Set phone number by subId
