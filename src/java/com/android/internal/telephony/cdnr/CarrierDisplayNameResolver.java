@@ -315,7 +315,6 @@ public class CarrierDisplayNameResolver {
         String plmn = null;
         if (isRoaming()) {
             plmn = registeredPlmnName;
-            spn = ""; // modify for FP5-1224, show PLMN if roaming
         } else {
             if (efOpl.isEmpty()) {
                 // If the EF_OPL is not present, then the first record in EF_PNN is used for the
@@ -336,8 +335,8 @@ public class CarrierDisplayNameResolver {
                     : registeredPlmnName;
         }
 
-        boolean showSpn = displayRule.shouldShowSpn(spn);
-        boolean showPlmn = TextUtils.isEmpty(spn) || displayRule.shouldShowPlmn(plmn);
+        boolean showSpn = displayRule.shouldShowSpn(isRoaming());
+        boolean showPlmn = displayRule.shouldShowPnn(isRoaming());
 
         return new CarrierDisplayNameData.Builder()
                 .setSpn(spn)
@@ -538,23 +537,35 @@ public class CarrierDisplayNameResolver {
             mDisplayConditionBitmask = carrierDisplayConditionBitmask;
         }
 
-        boolean shouldShowSpn(String spn) {
-            //Check if show SPN is required.
-            Boolean showSpn = ((mDisplayConditionBitmask
+        // modify by T2M.zhang renjie for FP4-2997 FP4S-992 21-9-24 begin
+        // case4 means just display PNN for non-roaming state
+        // case8 means just display SPN for roaming state
+        boolean shouldShowSpn(boolean isRoaming) {
+            boolean showSpn = !isRoaming || ((mDisplayConditionBitmask
                     & IccRecords.CARRIER_NAME_DISPLAY_CONDITION_BITMASK_SPN)
                     == IccRecords.CARRIER_NAME_DISPLAY_CONDITION_BITMASK_SPN);
-
-            return !TextUtils.isEmpty(spn) && showSpn;
+            if(!isRoaming && mDisplayConditionBitmask == 4) {
+                showSpn = false;
+            }
+            if(isRoaming && mDisplayConditionBitmask == 8) {
+                showSpn = true;
+            }
+            return showSpn;
         }
 
-        boolean shouldShowPlmn(String plmn) {
-            // Check if show PLMN is required.
-            Boolean showPlmn = ((mDisplayConditionBitmask
+        boolean shouldShowPnn(boolean isRoaming) {
+            boolean showPnn = isRoaming || ((mDisplayConditionBitmask
                     & IccRecords.CARRIER_NAME_DISPLAY_CONDITION_BITMASK_PLMN)
                     == IccRecords.CARRIER_NAME_DISPLAY_CONDITION_BITMASK_PLMN);
-
-            return !TextUtils.isEmpty(plmn) && showPlmn;
+            if(!isRoaming && mDisplayConditionBitmask == 4) {
+                showPnn = true;
+            }
+            if(isRoaming && mDisplayConditionBitmask == 8) {
+                showPnn = false;
+            }
+            return showPnn;
         }
+        // modify by T2M.zhang renjie for FP4-2997 FP4S-992 21-9-24 end
 
         @Override
         public String toString() {
