@@ -537,14 +537,18 @@ public class CarrierDisplayNameResolver {
             mDisplayConditionBitmask = carrierDisplayConditionBitmask;
         }
 
-        // modify by T2M.zhang renjie for FP4-2997 21-9-24 begin
+        // modify by T2M.zhang renjie for FP4-2997 FP4S-992 21-9-24 begin
         // case4 means just display PNN for non-roaming state
+        // case8 means just display SPN for roaming state
         boolean shouldShowSpn(boolean isRoaming) {
             boolean showSpn = !isRoaming || ((mDisplayConditionBitmask
                     & IccRecords.CARRIER_NAME_DISPLAY_CONDITION_BITMASK_SPN)
                     == IccRecords.CARRIER_NAME_DISPLAY_CONDITION_BITMASK_SPN);
             if(!isRoaming && mDisplayConditionBitmask == 4) {
                 showSpn = false;
+            }
+            if(isRoaming && mDisplayConditionBitmask == 8) {
+                showSpn = true;
             }
             return showSpn;
         }
@@ -556,9 +560,12 @@ public class CarrierDisplayNameResolver {
             if(!isRoaming && mDisplayConditionBitmask == 4) {
                 showPnn = true;
             }
+            if(isRoaming && mDisplayConditionBitmask == 8) {
+                showPnn = false;
+            }
             return showPnn;
         }
-        // modify by T2M.zhang renjie for FP4-2997 21-9-24 end
+        // modify by T2M.zhang renjie for FP4-2997 FP4S-992 21-9-24 end
 
         @Override
         public String toString() {
