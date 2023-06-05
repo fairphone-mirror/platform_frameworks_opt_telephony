@@ -989,6 +989,14 @@ public class SubscriptionInfoUpdater extends Handler {
                 logd("blockingGetEuiccProfileInfoList: got " + result.getProfiles().size()
                         + " profiles");
             }
+
+            //[BUG]-Modify-Begin by shaopan.tang 2023-06-02 FP5-1550 Not allow to active esim profile when exceed 5
+            // Store esim profile number to database
+            Settings.Global.putInt(
+                sContext.getContentResolver(),
+                "esim_profile_number",
+                result.getProfiles().size());
+            //[BUG]-Modify-End by shaopan.tang
         } else {
             if (DBG) {
                 logd("blockingGetEuiccProfileInfoList returns an error. "
