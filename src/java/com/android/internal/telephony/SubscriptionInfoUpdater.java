@@ -832,6 +832,19 @@ public class SubscriptionInfoUpdater extends Handler {
         // for the changing slot first.
         mSubscriptionController.clearSubInfoRecord(phoneId);
 
+        //[BUG]-Modify-Begin by shaopan.tang 2023-06-14 FP5-1752 ESIM should be disabled when puk error
+        // subscription info should not update if met PERM_DISABLED or pin/puk error
+        int slotId = UiccController.getInstance().getSlotIdFromPhoneId(phoneId);
+        int simState = SubscriptionManager.getSimStateForSlotIndex(slotId);
+        logd("updateSubscriptionInfoByIccId: SIM state : " + simState);
+        if (TelephonyManager.SIM_STATE_PERM_DISABLED == simState
+            || TelephonyManager.SIM_STATE_PIN_REQUIRED == simState
+            || TelephonyManager.SIM_STATE_PUK_REQUIRED == simState){
+            logd("updateSubscriptionInfoByIccId: SIM state unobnormal ");
+            return;
+        }
+        //[BUG]-Modify-End by shaopan.tang
+
         // If SIM is not absent, insert new record or update existing record.
         if (!ICCID_STRING_FOR_NO_SIM.equals(sIccId[phoneId]) && sIccId[phoneId] != null) {
             logd("updateSubscriptionInfoByIccId: adding subscription info record: iccid: "
