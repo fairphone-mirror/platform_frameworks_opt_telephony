@@ -1697,7 +1697,10 @@ public class UiccController extends Handler {
             return false;
         }
         if (mvnoType == ApnSetting.MVNO_TYPE_SPN) {
-            String spn = iccRecords.getServiceProviderNameWithBrandOverride();
+            TelephonyManager telephonyManager = (TelephonyManager) mContext.getSystemService(
+                    Context.TELEPHONY_SERVICE);
+            String spn = telephonyManager.getSimOperatorNameForPhone(slotIndex);
+            Log.d(LOG_TAG, "spn[" + slotIndex + "]: " + spn + " match MVNODATA: " + mvnoMatchData);
             if ((spn != null) && spn.equalsIgnoreCase(mvnoMatchData)) {
                 return true;
             }
