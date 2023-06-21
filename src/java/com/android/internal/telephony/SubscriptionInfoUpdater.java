@@ -740,8 +740,14 @@ public class SubscriptionInfoUpdater extends Handler {
             // If iccId is new, add a subscription record in the db.
             String strippedIccId = IccUtils.stripTrailingFs(iccId);
             if (mSubscriptionController.getSubInfoForIccId(strippedIccId) == null) {
+                String displayName;
+                if (sContext == null) {
+                    displayName = "CARD";
+                } else {
+                    displayName = sContext.getResources().getString(com.android.internal.R.string.subscription_displayname);
+                }
                 mSubscriptionController.insertEmptySubInfoRecord(
-                        strippedIccId, "CARD", SubscriptionManager.INVALID_PHONE_INDEX,
+                        strippedIccId, displayName.trim(), SubscriptionManager.INVALID_PHONE_INDEX,
                         SubscriptionManager.SUBSCRIPTION_TYPE_LOCAL_SIM);
             }
         }

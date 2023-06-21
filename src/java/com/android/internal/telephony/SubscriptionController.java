@@ -1624,7 +1624,11 @@ public class SubscriptionController extends ISub.Stub {
                     if (!TextUtils.isEmpty(simCarrierName)) {
                         nameToSet = simCarrierName;
                     } else {
-                        nameToSet = "CARD " + Integer.toString(slotIndex + 1);
+                        if (mContext!=null) {
+                            nameToSet = mContext.getResources().getString(com.android.internal.R.string.subscription_displayname) + Integer.toString(slotIndex + 1);
+                        } else {
+                            nameToSet = "CARD " + Integer.toString(slotIndex + 1);
+                        }
                     }
 
                     ContentValues value = new ContentValues();
@@ -2093,7 +2097,11 @@ public class SubscriptionController extends ISub.Stub {
                 if (TextUtils.isEmpty(nameToSet)) {
                     if (nameSource == SubscriptionManager.NAME_SOURCE_USER_INPUT
                             && SubscriptionManager.isValidSlotIndex(getSlotIndex(subId))) {
-                        nameToSet = "CARD " + (getSlotIndex(subId) + 1);
+                        if (mContext!=null) {
+                            nameToSet = mContext.getResources().getString(com.android.internal.R.string.subscription_displayname) + (getSlotIndex(subId) + 1);
+                        } else {
+                            nameToSet = "CARD " + (getSlotIndex(subId) + 1);
+                        }
                     } else {
                         nameToSet = mContext.getString(SubscriptionManager.DEFAULT_NAME_RES);
                     }
