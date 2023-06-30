@@ -45,6 +45,7 @@ import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.WorkSource;
 import android.preference.PreferenceManager;
+import android.provider.Settings;
 import android.sysprop.TelephonyProperties;
 import android.telecom.VideoProfile;
 import android.telephony.AccessNetworkConstants;
@@ -742,6 +743,7 @@ public abstract class Phone extends Handler implements PhoneInternalInterface {
             // handle the select network completion callbacks.
             case EVENT_SET_NETWORK_MANUAL_COMPLETE:
             case EVENT_SET_NETWORK_AUTOMATIC_COMPLETE:
+                updateSelectNetworkMode(msg);//[BUG]-Modify by shaopan.tang 2023-06-30 FP5-2084 ANR occur when changing Preferred NW type
                 handleSetSelectNetwork((AsyncResult) msg.obj);
                 return;
         }
@@ -1515,6 +1517,12 @@ public abstract class Phone extends Handler implements PhoneInternalInterface {
                 nsm.message.arg1 = ALREADY_IN_AUTO_SELECTION;
             }
 
+            //[BUG]-Modify-Begin by shaopan.tang 2023-06-30 FP5-2084 ANR occur when changing Preferred NW type
+            Settings.Global.putInt(mContext.getContentResolver(),
+                    "network_selection_mode" + getSubId(),
+                    TelephonyManager.NETWORK_SELECTION_MODE_AUTO);
+            //[BUG]-Modify-End by shaopan.tang
+
             ar.userObj = nsm;
             handleSetSelectNetwork(ar);
         }
@@ -1612,6 +1620,33 @@ public abstract class Phone extends Handler implements PhoneInternalInterface {
     protected void updateManualNetworkSelection(NetworkSelectMessage nsm)  {
         Rlog.e(LOG_TAG, "updateManualNetworkSelection() should be overridden");
     }
+
+    //[BUG]-Modify-Begin by shaopan.tang 2023-06-30 FP5-2084 ANR occur when changing Preferred NW type
+    private void updateSelectNetworkMode(Message msg) {
+        AsyncResult ar = (AsyncResult)msg.obj;
+        if (!(ar.userObj instanceof NetworkSelectMessage)) {
+            Rlog.e(LOG_TAG, "updateSelectNetworkMode: unexpected result from user object.");
+            return;
+        }
+
+        if (ar.exception != null) {
+            Rlog.e(LOG_TAG, "updateSelectNetworkMode return exception: " + ar.exception);
+            return;
+        }
+
+        int mode = TelephonyManager.NETWORK_SELECTION_MODE_UNKNOWN;
+        if (msg.what == EVENT_SET_NETWORK_MANUAL_COMPLETE) {
+            mode = TelephonyManager.NETWORK_SELECTION_MODE_MANUAL;
+        } else if (msg.what == EVENT_SET_NETWORK_AUTOMATIC_COMPLETE) {
+            mode = TelephonyManager.NETWORK_SELECTION_MODE_AUTO;
+        }
+
+        Rlog.d(LOG_TAG, "updateSelectNetworkMode: " + mode);
+        Settings.Global.putInt(mContext.getContentResolver(),
+                "network_selection_mode" + getSubId(),
+                mode);
+    }
+    //[BUG]-Modify-End by shaopan.tang
 
     /**
      * Used to track the settings upon completion of the network change.
