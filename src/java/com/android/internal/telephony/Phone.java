@@ -52,6 +52,7 @@ import android.os.UserHandle;
 import android.os.UserManager;
 import android.os.WorkSource;
 import android.preference.PreferenceManager;
+import android.provider.Settings;
 import android.sysprop.TelephonyProperties;
 import android.telecom.VideoProfile;
 import android.telephony.AccessNetworkConstants;
@@ -799,6 +800,7 @@ public abstract class Phone extends Handler implements PhoneInternalInterface {
             // handle the select network completion callbacks.
             case EVENT_SET_NETWORK_MANUAL_COMPLETE:
             case EVENT_SET_NETWORK_AUTOMATIC_COMPLETE:
+                updateSelectNetworkMode(msg);
                 handleSetSelectNetwork((AsyncResult) msg.obj);
                 onSetNetworkSelectionModeCompleted();
                 return;
@@ -1561,6 +1563,10 @@ public abstract class Phone extends Handler implements PhoneInternalInterface {
                 nsm.message.arg1 = ALREADY_IN_AUTO_SELECTION;
             }
 
+            Settings.Global.putInt(mContext.getContentResolver(),
+                    "network_selection_mode" + getSubId(),
+                    TelephonyManager.NETWORK_SELECTION_MODE_AUTO);
+
             ar.userObj = nsm;
             handleSetSelectNetwork(ar);
         }
@@ -1663,6 +1669,31 @@ public abstract class Phone extends Handler implements PhoneInternalInterface {
      */
     protected void updateManualNetworkSelection(NetworkSelectMessage nsm)  {
         Rlog.e(mLogTag, "updateManualNetworkSelection() should be overridden");
+    }
+
+    private void updateSelectNetworkMode(Message msg) {
+        AsyncResult ar = (AsyncResult)msg.obj;
+        if (!(ar.userObj instanceof NetworkSelectMessage)) {
+            Rlog.e(mLogTag, "updateSelectNetworkMode: unexpected result from user object.");
+            return;
+        }
+
+        if (ar.exception != null) {
+            Rlog.e(mLogTag, "updateSelectNetworkMode return exception: " + ar.exception);
+            return;
+        }
+
+        int mode = TelephonyManager.NETWORK_SELECTION_MODE_UNKNOWN;
+        if (msg.what == EVENT_SET_NETWORK_MANUAL_COMPLETE) {
+            mode = TelephonyManager.NETWORK_SELECTION_MODE_MANUAL;
+        } else if (msg.what == EVENT_SET_NETWORK_AUTOMATIC_COMPLETE) {
+            mode = TelephonyManager.NETWORK_SELECTION_MODE_AUTO;
+        }
+
+        Rlog.d(mLogTag, "updateSelectNetworkMode: " + mode);
+        Settings.Global.putInt(mContext.getContentResolver(),
+                "network_selection_mode" + getSubId(),
+                mode);
     }
 
     /**
