@@ -1176,6 +1176,13 @@ public class SIMRecords extends IccRecords {
                     mGid1 = IccUtils.bytesToHexString(data);
 
                     log("GID1: " + mGid1);
+                    if (mGid1 != null && mGid1.length() == 8 && !"FFFFFFFF".equals(mGid1)) {
+                        String firstTwoChars = mGid1.substring(0, 2);
+                        String remainingChars = mGid1.substring(2);
+                        remainingChars = remainingChars.replaceAll("F+$", "");
+                        mGid1 = firstTwoChars + remainingChars;
+                        log("processed GID1: " + mGid1);
+                    }
 
                     break;
 
