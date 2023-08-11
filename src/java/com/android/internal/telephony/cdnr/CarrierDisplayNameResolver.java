@@ -240,10 +240,21 @@ public class CarrierDisplayNameResolver {
 
     @NonNull
     private CarrierDisplayNameConditionRule getDisplayRule() {
+        //Modify begin by renjie.zhang FP5-1637 2023/7/8
+        int displayRule = getCarrierConfig().getInt(
+                CarrierConfigManager.KEY_SPN_DISPLAY_CONDITION_OVERRIDE_INT,
+                IccRecords.INVALID_CARRIER_NAME_DISPLAY_CONDITION_BITMASK);
+        boolean cdnr_enabled = getCarrierConfig().getBoolean(CarrierConfigManager.KEY_ENABLE_CARRIER_DISPLAY_NAME_RESOLVER_BOOL);
+        if (cdnr_enabled && displayRule != IccRecords.INVALID_CARRIER_NAME_DISPLAY_CONDITION_BITMASK){
+            Rlog.i(TAG,"KEY_SPN_DISPLAY_CONDITION_OVERRIDE_INT = "+displayRule);
+            return new CarrierDisplayNameConditionRule(displayRule);
+        }
+        //Modify begin by renjie.zhang FP5-1637 2023/7/8
         boolean isRoaming = isRoaming();
         for (int i = 0; i < mEf.size(); i++) {
             if (mEf.valueAt(i).getServiceProviderNameDisplayCondition(isRoaming)
                     != IccRecords.INVALID_CARRIER_NAME_DISPLAY_CONDITION_BITMASK) {
+                Rlog.i(TAG,""+mEf.valueAt(i).getServiceProviderNameDisplayCondition(isRoaming)+"  "+i);
                 return new CarrierDisplayNameConditionRule(
                         mEf.valueAt(i).getServiceProviderNameDisplayCondition(isRoaming));
             }
@@ -550,6 +561,7 @@ public class CarrierDisplayNameResolver {
             if(isRoaming && mDisplayConditionBitmask == 8) {
                 showSpn = true;
             }
+            Rlog.i(TAG,"shouldShowSpn = "+showSpn + "isRoaming = "+isRoaming);
             return showSpn;
         }
 
@@ -563,6 +575,7 @@ public class CarrierDisplayNameResolver {
             if(isRoaming && mDisplayConditionBitmask == 8) {
                 showPnn = false;
             }
+            Rlog.i(TAG,"shouldShowPnn = "+showPnn + "isRoaming = "+isRoaming);
             return showPnn;
         }
         // modify by T2M.zhang renjie for FP4-2997 FP4S-992 21-9-24 end
