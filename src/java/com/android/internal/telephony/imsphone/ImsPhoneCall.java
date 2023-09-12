@@ -17,7 +17,10 @@
 package com.android.internal.telephony.imsphone;
 
 import android.compat.annotation.UnsupportedAppUsage;
+import android.content.Context;
 import android.os.Build;
+import android.os.PersistableBundle;
+import android.telephony.CarrierConfigManager;
 import android.telephony.DisconnectCause;
 import android.telephony.ims.ImsCallProfile;
 import android.telephony.ims.ImsCallSession;
@@ -418,15 +421,27 @@ public class ImsPhoneCall extends Call {
         //ImsCall.Listener.onCallProgressing can be invoked several times
         //and ringback tone mode can be changed during the call setup procedure
         Rlog.i(LOG_TAG, "maybeChangeRingbackState: state=" + state);
+        Rlog.i(LOG_TAG, "maybeChangeRingbackState: mIsRingbackTonePlaying: " + mIsRingbackTonePlaying);
         if (state == State.ALERTING) {
-            if (mIsRingbackTonePlaying && !isLocalTone(imsCall)) {
-                Rlog.i(LOG_TAG, "maybeChangeRingbackState: stop ringback");
-                getPhone().stopRingbackTone();
-                mIsRingbackTonePlaying = false;
-            } else if (!mIsRingbackTonePlaying && isLocalTone(imsCall)) {
-                Rlog.i(LOG_TAG, "maybeChangeRingbackState: start ringback");
-                getPhone().startRingbackTone();
-                mIsRingbackTonePlaying = true;
+            CarrierConfigManager configMgr = (CarrierConfigManager)
+                getPhone().getContext().getSystemService(Context.CARRIER_CONFIG_SERVICE);
+            PersistableBundle b = configMgr.getConfigForSubId(getPhone().getSubId());
+            if (b != null && b.getBoolean("config_ignore_183_session_progress_bool", false)){
+                if (!mIsRingbackTonePlaying && isLocalTone(imsCall)) {
+                    Rlog.i(LOG_TAG, "maybeChangeRingbackState: start ringback");
+                    getPhone().startRingbackTone();
+                    mIsRingbackTonePlaying = true;
+                }
+            } else {
+                if (mIsRingbackTonePlaying && !isLocalTone(imsCall)) {
+                    Rlog.i(LOG_TAG, "maybeChangeRingbackState: stop ringback");
+                    getPhone().stopRingbackTone();
+                    mIsRingbackTonePlaying = false;
+                } else if (!mIsRingbackTonePlaying && isLocalTone(imsCall)) {
+                    Rlog.i(LOG_TAG, "maybeChangeRingbackState: start ringback");
+                    getPhone().startRingbackTone();
+                    mIsRingbackTonePlaying = true;
+                }
             }
         } else {
             if (mIsRingbackTonePlaying) {
