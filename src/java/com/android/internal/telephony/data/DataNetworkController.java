@@ -1337,6 +1337,7 @@ public class DataNetworkController extends Handler {
         // Use the data registration state from the modem instead of the current data registration
         // state, which can be overridden.
         int nriRegState = getDataRegistrationState(ss, transport);
+        log("nriRegState : " + nriRegState);
         if (nriRegState == NetworkRegistrationInfo.REGISTRATION_STATE_HOME
                 || nriRegState == NetworkRegistrationInfo.REGISTRATION_STATE_ROAMING) return true;
 
@@ -1451,7 +1452,6 @@ public class DataNetworkController extends Handler {
         DataEvaluation evaluation = new DataEvaluation(reason);
         int transport = mAccessNetworksManager.getPreferredTransportByNetworkCapability(
                 networkRequest.getApnTypeNetworkCapability());
-
         // Bypass all checks for emergency network request.
         if (networkRequest.hasCapability(NetworkCapabilities.NET_CAPABILITY_EIMS)) {
             evaluation.addDataAllowedReason(DataAllowedReason.EMERGENCY_REQUEST);
@@ -1462,6 +1462,7 @@ public class DataNetworkController extends Handler {
             return evaluation;
         }
 
+        log("transport is =" + transport + "!serviceStateAllowsPSAttach(mServiceState, transport) is :" + !serviceStateAllowsPSAttach(mServiceState, transport));
         if (!serviceStateAllowsPSAttach(mServiceState, transport)) {
             evaluation.addDataDisallowedReason(DataDisallowedReason.NOT_IN_SERVICE);
         }
@@ -1523,6 +1524,8 @@ public class DataNetworkController extends Handler {
         // We are using getDesiredPowerState() instead of isRadioOn() because we also don't want
         // to setup data network when radio power is about to be turned off.
         // Besides, in legacy IWLAN mode, data should be allowed.
+        log("transport : =" + transport + "DataNetworkType is :" + getDataNetworkType(transport) + ", getDesiredPowerState :"
+             + !mPhone.getServiceStateTracker().getDesiredPowerState() + ", getRadioState : " + mPhone.mCi.getRadioState());
         if (transport == AccessNetworkConstants.TRANSPORT_TYPE_WWAN
                 && !mAccessNetworksManager.isInLegacyMode()
                 && getDataNetworkType(transport) != TelephonyManager.NETWORK_TYPE_IWLAN
@@ -3438,6 +3441,7 @@ public class DataNetworkController extends Handler {
             @TransportType int transport) {
         NetworkRegistrationInfo nri = ss.getNetworkRegistrationInfo(
                 NetworkRegistrationInfo.DOMAIN_PS, transport);
+        log("nri != null : " + (nri != null));
         if (nri != null) {
             return nri.getRegistrationState();
         }
