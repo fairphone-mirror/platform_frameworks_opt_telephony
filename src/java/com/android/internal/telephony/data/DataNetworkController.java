@@ -1462,10 +1462,14 @@ public class DataNetworkController extends Handler {
             return evaluation;
         }
 
+        //[BUG]-Modify-Begin by shaopan.tang 2023-11-10 FP5-2876 MMS over vowifi failed when airplane mode enabled
+        boolean isImsRegTechIWlan = (mPhone.getImsPhone().getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN);
+        log("getImsRegistrationTech isIWlan= " + isImsRegTechIWlan);
         log("transport is =" + transport + "!serviceStateAllowsPSAttach(mServiceState, transport) is :" + !serviceStateAllowsPSAttach(mServiceState, transport));
-        if (!serviceStateAllowsPSAttach(mServiceState, transport)) {
+        if (!serviceStateAllowsPSAttach(mServiceState, transport) && !isImsRegTechIWlan) {
             evaluation.addDataDisallowedReason(DataDisallowedReason.NOT_IN_SERVICE);
         }
+        //[BUG]-Modify-End by shaopan.tang
 
         // Add data disallowed reason when in Secure Mode
         addDataDisallowedReasonWhenInSecureMode(evaluation);
@@ -1529,6 +1533,7 @@ public class DataNetworkController extends Handler {
         if (transport == AccessNetworkConstants.TRANSPORT_TYPE_WWAN
                 && !mAccessNetworksManager.isInLegacyMode()
                 && getDataNetworkType(transport) != TelephonyManager.NETWORK_TYPE_IWLAN
+                && !(mPhone.getImsPhone().getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN)//[BUG]-Modify-Begin by shaopan.tang 2023-11-10 FP5-2876 MMS over vowifi failed when airplane mode enabled
                 && (!mPhone.getServiceStateTracker().getDesiredPowerState()
                 || mPhone.mCi.getRadioState() != TelephonyManager.RADIO_POWER_ON)) {
             evaluation.addDataDisallowedReason(DataDisallowedReason.RADIO_POWER_OFF);
