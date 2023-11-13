@@ -67,6 +67,7 @@ import android.telephony.ims.ImsException;
 import android.telephony.ims.ImsManager;
 import android.telephony.ims.ImsReasonInfo;
 import android.telephony.ims.ImsRegistrationAttributes;
+import android.telephony.ims.stub.ImsRegistrationImplBase;
 import android.telephony.ims.ImsStateCallback;
 import android.telephony.ims.RegistrationManager;
 import android.telephony.ims.feature.ImsFeature;
