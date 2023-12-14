@@ -1466,6 +1466,9 @@ public class DataNetworkController extends Handler {
         //[BUG]-Modify-Begin by shaopan.tang 2023-11-10 FP5-2876 MMS over vowifi failed when airplane mode enabled
         boolean isImsRegTechIWlan = (mPhone.getImsPhone().getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN);
         log("getImsRegistrationTech isIWlan= " + isImsRegTechIWlan);
+        if (networkRequest.hasCapability(NetworkCapabilities.NET_CAPABILITY_MMS) && isImsRegTechIWlan){
+            transport = AccessNetworkConstants.TRANSPORT_TYPE_WLAN;
+        }
         log("transport is =" + transport + "!serviceStateAllowsPSAttach(mServiceState, transport) is :" + !serviceStateAllowsPSAttach(mServiceState, transport));
         if (!serviceStateAllowsPSAttach(mServiceState, transport) && !isImsRegTechIWlan) {
             evaluation.addDataDisallowedReason(DataDisallowedReason.NOT_IN_SERVICE);
