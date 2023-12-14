@@ -51,10 +51,6 @@ import android.telephony.data.IQualifiedNetworksService;
 import android.telephony.data.IQualifiedNetworksServiceCallback;
 import android.telephony.data.QualifiedNetworksService;
 import android.telephony.data.ThrottleStatus;
-import android.telephony.ims.stub.ImsRegistrationImplBase;
-import android.telephony.NetworkRegistrationInfo;
-import android.telephony.NetworkRegistrationInfo.RegistrationState;
-import android.telephony.ServiceState;
 import android.text.TextUtils;
 import android.util.ArraySet;
 import android.util.IndentingPrintWriter;
@@ -283,21 +279,12 @@ public class AccessNetworksManager extends Handler {
 
             List<QualifiedNetworks> qualifiedNetworksList = new ArrayList<>();
             int satisfiedApnTypes = 0;
-            boolean isMmsApnTypeChanged = false;//[BUG]-Modify by shaopan.tang 2023-12-05 FP5-2876 MMS over vowifi failed when airplane mode enabled
             for (int apnType : SUPPORTED_APN_TYPES) {
                 if ((apnTypes & apnType) == apnType) {
                     // skip the APN anomaly detection if not using the T data stack
                     if (mDataConfigManager != null) {
                         satisfiedApnTypes |= apnType;
                     }
-
-                    //[BUG]-Modify-Begin by shaopan.tang 2023-12-05 FP5-2876 MMS over vowifi failed when airplane mode enabled
-                    //Keep records for mms type ever changed from lower layer
-                    if (!isMmsApnTypeChanged && (ApnSetting.TYPE_MMS == apnType)){
-                        log("APN " + ApnSetting.getApnTypesStringFromBitmask(apnType) + " changed.");
-                        isMmsApnTypeChanged = true;
-                    }
-                    //[BUG]-Modify-End by shaopan.tang
 
                     if (mAvailableNetworks.get(apnType) != null) {
                         if (Arrays.equals(mAvailableNetworks.get(apnType),
@@ -345,56 +332,8 @@ public class AccessNetworksManager extends Handler {
                 setPreferredTransports(qualifiedNetworksList);
                 mQualifiedNetworksChangedRegistrants.notifyResult(qualifiedNetworksList);
             }
-
-            //[BUG]-Modify-Begin by shaopan.tang 2023-12-05 FP5-2876 MMS over vowifi failed when airplane mode enabled
-            // update mms APN into preferred transports list if no update from lower layer
-            // when cellular available, use cellular for mms;
-            // if no cellular, use IWLAN for mms when VoWiFi registered
-            log("isMmsApnTypeChanged: " + isMmsApnTypeChanged);
-            if (!isMmsApnTypeChanged){
-                int RegistrationState = getDataRegistrationState(mPhone.getServiceState(), AccessNetworkConstants.TRANSPORT_TYPE_WWAN);
-                log("RegistrationState for wwan: " + RegistrationState);
-                if ((NetworkRegistrationInfo.REGISTRATION_STATE_HOME == RegistrationState)
-                    || (NetworkRegistrationInfo.REGISTRATION_STATE_ROAMING == RegistrationState)){
-                    mPreferredTransports.put(ApnSetting.TYPE_MMS,
-                                    AccessNetworkConstants.TRANSPORT_TYPE_WWAN);
-                    log("Save mms apn with transport type wwan into mPreferredTransports!");
-                } else {
-                    RegistrationState = getDataRegistrationState(mPhone.getServiceState(), AccessNetworkConstants.TRANSPORT_TYPE_WLAN);
-                    boolean isImsRegTechIWlan = (mPhone.getImsPhone().getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN);
-                    log("RegistrationState for wlan: " + RegistrationState + " , isImsRegTechIWlan: " + isImsRegTechIWlan);
-                    if (isImsRegTechIWlan &&
-                            ((NetworkRegistrationInfo.REGISTRATION_STATE_HOME == RegistrationState)
-                              || (NetworkRegistrationInfo.REGISTRATION_STATE_ROAMING == RegistrationState))){
-                        mPreferredTransports.put(ApnSetting.TYPE_MMS,
-                                    AccessNetworkConstants.TRANSPORT_TYPE_WLAN);
-                        log("Save mms apn with transport type wlan into mPreferredTransports!");
-                    }
-                }
-            }
-            //[BUG]-Modify-End by shaopan.tang
         }
     }
-
-    //[BUG]-Modify-Begin by shaopan.tang 2023-12-05 FP5-2876 MMS over vowifi failed when airplane mode enabled
-    /**
-     * Get data registration state based on transport.
-     *
-     * @param ss The service state from which to extract the data registration state.
-     * @param transport The transport.
-     * @return The registration state.
-     */
-    private @RegistrationState int getDataRegistrationState(@NonNull ServiceState ss,
-            @TransportType int transport) {
-        NetworkRegistrationInfo nri = ss.getNetworkRegistrationInfo(
-                NetworkRegistrationInfo.DOMAIN_PS, transport);
-        log("nri != null : " + (nri != null));
-        if (nri != null) {
-            return nri.getRegistrationState();
-        }
-        return NetworkRegistrationInfo.REGISTRATION_STATE_UNKNOWN;
-    }
-    //[BUG]-Modify-End by shaopan.tang
 
     private void onEmergencyDataNetworkPreferredTransportChanged(
             @AccessNetworkConstants.TransportType int transportType) {
