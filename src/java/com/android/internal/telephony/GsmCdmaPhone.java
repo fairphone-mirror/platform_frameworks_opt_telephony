@@ -1523,7 +1523,7 @@ public class GsmCdmaPhone extends Phone {
         }
 
         if ((useImsForCall && (!isMmiCode || isPotentialUssdCode))
-                || (isMmiCode && useImsForUt)
+                || (/*isMmiCode && useImsForUt*/isSuppServiceCode)//Modify by renjie.zhang FP4T-944 2024/1/3
                 || useImsForEmergency
                 || (useImsForPsOnlyCall && !isMmiCode && !isPotentialUssdCode
                            && !VideoProfile.isVideo(dialArgs.videoState))) {
@@ -1556,7 +1556,7 @@ public class GsmCdmaPhone extends Phone {
         if (mSST != null && mSST.mSS.getState() == ServiceState.STATE_POWER_OFF /* CS POWER_OFF */
                 && !VideoProfile.isVideo(dialArgs.videoState) /* voice call */
                 && !isEmergency /* non-emergency call */
-                && !(isMmiCode && useImsForUt) /* not UT */
+                && !(/*isMmiCode && useImsForUt*/isSuppServiceCode) /* not UT */  //Modify by renjie.zhang FP4T-944 2024/1/3
                 /* If config_allow_ussd_over_ims is false, USSD is sent over the CS pipe instead */
                 && !isPotentialUssdCode) {
             throw new CallStateException(
