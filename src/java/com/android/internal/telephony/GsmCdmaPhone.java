@@ -1439,7 +1439,8 @@ public class GsmCdmaPhone extends Phone {
                 CarrierConfigManager.KEY_SUPPORT_WPS_OVER_IMS_BOOL);
         boolean useOnlyDialedSimEccList = carrierConfig.getBoolean(
                 CarrierConfigManager.KEY_USE_ONLY_DIALED_SIM_ECC_LIST_BOOL);
-
+        boolean allowNonUTSuppServiceCode = carrierConfig
+                .getBoolean("allow_ussd_via_non_ut_bool",false);//Modify by renjie.zhang FP4T-944 2024/1/3
 
         TelephonyManager tm = mContext.getSystemService(TelephonyManager.class);
         boolean isEmergency;
@@ -1523,7 +1524,7 @@ public class GsmCdmaPhone extends Phone {
         }
 
         if ((useImsForCall && (!isMmiCode || isPotentialUssdCode))
-                || (/*isMmiCode && useImsForUt*/isSuppServiceCode)//Modify by renjie.zhang FP4T-944 2024/1/3
+                || (isMmiCode && (useImsForUt || allowNonUTSuppServiceCode))//Modify by renjie.zhang FP4T-944 2024/1/3
                 || useImsForEmergency
                 || (useImsForPsOnlyCall && !isMmiCode && !isPotentialUssdCode
                            && !VideoProfile.isVideo(dialArgs.videoState))) {
@@ -1556,7 +1557,7 @@ public class GsmCdmaPhone extends Phone {
         if (mSST != null && mSST.mSS.getState() == ServiceState.STATE_POWER_OFF /* CS POWER_OFF */
                 && !VideoProfile.isVideo(dialArgs.videoState) /* voice call */
                 && !isEmergency /* non-emergency call */
-                && !(/*isMmiCode && useImsForUt*/isSuppServiceCode) /* not UT */  //Modify by renjie.zhang FP4T-944 2024/1/3
+                && !(isMmiCode && (useImsForUt || allowNonUTSuppServiceCode)) /* not UT */  //Modify by renjie.zhang FP4T-944 2024/1/3
                 /* If config_allow_ussd_over_ims is false, USSD is sent over the CS pipe instead */
                 && !isPotentialUssdCode) {
             throw new CallStateException(
