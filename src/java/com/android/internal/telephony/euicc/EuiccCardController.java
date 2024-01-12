@@ -414,7 +414,13 @@ public class EuiccCardController extends IEuiccCardController.Stub {
         // if there is no iccid enabled on this port, return null.
         if (TextUtils.isEmpty(iccId)) {
             try {
-                callback.onComplete(EuiccCardManager.RESULT_PROFILE_DOES_NOT_EXIST, null);
+                //[BUG]-Modify-Begin by shaopan.tang 2024-10-12 FP5U-111 Can not actiave esim
+                //Here we can not obtain iccid from uiccslots stats
+                //result code RESULT_PROFILE_DOES_NOT_EXIST added by google, will not enable profile when receive it
+                //so we change back to A13's result code as RESULT_PROFILE_NOT_FOUND
+                //callback.onComplete(EuiccCardManager.RESULT_PROFILE_DOES_NOT_EXIST, null);
+                callback.onComplete(EuiccCardManager.RESULT_PROFILE_NOT_FOUND, null);
+                //[BUG]-Modify-End by shaopan.tang
             } catch (RemoteException exception) {
                 loge("getEnabledProfile callback failure.", exception);
             }
