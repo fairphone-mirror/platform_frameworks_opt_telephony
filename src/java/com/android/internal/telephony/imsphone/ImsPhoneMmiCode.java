@@ -901,6 +901,12 @@ public final class ImsPhoneMmiCode extends Handler implements MmiCode {
                 int reason = scToCallForwardReason(mSc);
                 int serviceClass = siToServiceClass(mSib);
                 int time = siToTime(mSic);
+                //[BUG]-Modify-Begin by shaopan.tang 2024-03-07 FP4T-909 CallForwarding error
+                if (mSic == null || mSic.length() == 0){
+                    time = getIntCarrierConfig(CarrierConfigManager.KEY_CARRIER_CFNR_TIMER_DEFAULT_INT);
+                }
+                Rlog.d(LOG_TAG, "processCode: is CF time= " + time);
+                //[BUG]-Modify-End
 
                 if (isInterrogate()) {
                     mPhone.getCallForwardingOption(reason, serviceClass,
