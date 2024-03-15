@@ -233,7 +233,10 @@ public class ImsSmsDispatcher extends SMSDispatcher {
                         // SEND_STATUS_ERROR_RETRY up to MAX_SEND_RETRIES even.
                         tracker.mRetryCount += 1;
                         mTrackers.remove(token);
-                        fallbackToPstn(tracker);
+                        //[BUG]-Modify-Begin by shaopan.tang 2024-03-15 FP5U-377 UE should send same TP MR when sms retry over NAS signaling for Orange
+                        boolean isKeepMessageRef = isKeepSameMessageRefForOrange();
+                        fallbackToPstn(tracker, isKeepMessageRef);
+                        //[BUG]-Modify-End by shaopan.tang
                         break;
                     default:
                 }
@@ -441,6 +444,37 @@ public class ImsSmsDispatcher extends SMSDispatcher {
             Binder.restoreCallingIdentity(identity);
         }
     }
+
+    //[BUG]-Modify-Begin by shaopan.tang 2024-03-15 FP5U-377 UE should send same TP MR when sms retry over NAS signaling for Orange
+    private boolean isKeepSameMessageRefForOrange() {
+        PersistableBundle b;
+        boolean isKeepSameMessageRef = false;
+
+        final long identity = Binder.clearCallingIdentity();
+        try {
+            CarrierConfigManager configManager = (CarrierConfigManager) mContext
+                    .getSystemService(Context.CARRIER_CONFIG_SERVICE);
+            if (configManager == null) {
+                loge("configManager is null");
+                return false;
+            }
+            b = configManager.getConfigForSubId(getSubId());
+            if (b == null) {
+                loge("PersistableBundle is null");
+                return false;
+            }
+            isKeepSameMessageRef = b.getBoolean(
+                    CarrierConfigManager.KEY_KEEP_SAME_MESSAGE_REF_FALLBACK_BOOL);
+
+            logi("isKeepSameMessageRefForOrange isKeepSameMessageRef: "
+                    + isKeepSameMessageRef);
+
+            return isKeepSameMessageRef;
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+        }
+    }
+    //[BUG]-Modify-End by shaopan.tang
 
     public boolean isAvailable() {
         synchronized (mLock) {
@@ -670,6 +704,17 @@ public class ImsSmsDispatcher extends SMSDispatcher {
         tracker.mMessageRef = nextMessageRef();
         mSmsDispatchersController.sendRetrySms(tracker);
     }
+
+    @VisibleForTesting
+    //[BUG]-Modify-Begin by shaopan.tang 2024-03-15 FP5U-377 UE should send same TP MR when sms retry over NAS signaling for Orange
+    public void fallbackToPstn(SmsTracker tracker , boolean keepSameMessageRef) {
+        logd("fallbackToPstn keepSameMessageRef " + keepSameMessageRef);
+        if (!keepSameMessageRef){
+            tracker.mMessageRef = nextMessageRef();
+        }
+        mSmsDispatchersController.sendRetrySms(tracker);
+    }
+    //[BUG]-Modify-End by shaopan.tang
 
     @Override
     protected boolean isCdmaMo() {
