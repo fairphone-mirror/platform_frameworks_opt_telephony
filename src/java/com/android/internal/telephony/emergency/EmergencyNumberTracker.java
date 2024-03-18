@@ -886,6 +886,7 @@ public class EmergencyNumberTracker extends Handler {
      * @return {@code true} if it is; {@code false} otherwise.
      */
     public boolean isEmergencyNumber(String number) {
+    
         if (number == null) {
             return false;
         }
@@ -898,6 +899,32 @@ public class EmergencyNumberTracker extends Handler {
         // Strip the separators from the number before comparing it
         // to the list.
         number = PhoneNumberUtils.extractNetworkPortionAlt(number);
+        
+        //Modify begin by renjie.zhang FP5U-382 2024/3/18
+        boolean inEmergencyNumberDb = isEmergencyNumberFromDatabase(number);
+        boolean inEccList = isEmergencyNumberFromEccList(number);
+        boolean inEmergencyNumberTestList = isEmergencyNumberForTest(number);
+
+        boolean ignore_eccdata = false;
+
+        CarrierConfigManager configMgr = (CarrierConfigManager)
+                mPhone.getContext().getSystemService(Context.CARRIER_CONFIG_SERVICE);
+        if (configMgr != null) {
+            for (Phone phone : PhoneFactory.getPhones()) {
+                PersistableBundle b = configMgr.getConfigForSubId(phone.getSubId());
+                if (!b.isEmpty()) {
+                    if (!ignore_eccdata)
+                        ignore_eccdata =
+                                b.getBoolean(CarrierConfigManager.KEY_IGNORE_ECCDATA_LIST_BOOL);
+                }
+            }
+
+            if (ignore_eccdata && inEmergencyNumberDb && !inEccList) {
+                logd("Found in inEmergencyNumberDb,ignore by CarrierConfig.Emergency num = " + number);
+                return false;
+            }
+        }
+        //Modify end by renjie.zhang FP5U-382 2024/3/18
 
         if (!mEmergencyNumberListFromRadio.isEmpty()) {
             for (EmergencyNumber num : mEmergencyNumberList) {
@@ -908,9 +935,6 @@ public class EmergencyNumberTracker extends Handler {
             }
             return false;
         } else {
-            boolean inEccList = isEmergencyNumberFromEccList(number);
-            boolean inEmergencyNumberDb = isEmergencyNumberFromDatabase(number);
-            boolean inEmergencyNumberTestList = isEmergencyNumberForTest(number);
             logd("Search results - inRilEccList:" + inEccList
                     + " inEmergencyNumberDb:" + inEmergencyNumberDb + " inEmergencyNumberTestList: "
                     + inEmergencyNumberTestList);
