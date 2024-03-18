@@ -914,6 +914,29 @@ public class EmergencyNumberTracker extends Handler {
         // to the list.
         number = PhoneNumberUtils.extractNetworkPortionAlt(number);
 
+        boolean inEmergencyNumberDb = isEmergencyNumberFromDatabase(number);
+        boolean inEccList = isEmergencyNumberFromEccList(number);
+        boolean inEmergencyNumberTestList = isEmergencyNumberForTest(number);
+
+        boolean ignore_eccdata = false;
+
+        CarrierConfigManager configMgr = (CarrierConfigManager)
+                mPhone.getContext().getSystemService(Context.CARRIER_CONFIG_SERVICE);
+        if (configMgr != null) {
+            for (Phone phone : PhoneFactory.getPhones()) {
+                PersistableBundle b = configMgr.getConfigForSubId(phone.getSubId());
+                if (!b.isEmpty() && !ignore_eccdata) {
+                        ignore_eccdata =
+                                b.getBoolean(CarrierConfigManager.KEY_IGNORE_ECCDATA_LIST_BOOL);
+                }
+            }
+
+            if (ignore_eccdata && inEmergencyNumberDb && !inEccList) {
+                logd("Found in inEmergencyNumberDb,ignore by CarrierConfig.Emergency num = " + number);
+                return false;
+            }
+        }
+
         if (!mEmergencyNumberListFromRadio.isEmpty()) {
             for (EmergencyNumber num : mEmergencyNumberList) {
                 if (num.getNumber().equals(number)) {
@@ -923,9 +946,6 @@ public class EmergencyNumberTracker extends Handler {
             }
             return false;
         } else {
-            boolean inEccList = isEmergencyNumberFromEccList(number);
-            boolean inEmergencyNumberDb = isEmergencyNumberFromDatabase(number);
-            boolean inEmergencyNumberTestList = isEmergencyNumberForTest(number);
             logd("Search results - inRilEccList:" + inEccList
                     + " inEmergencyNumberDb:" + inEmergencyNumberDb + " inEmergencyNumberTestList: "
                     + inEmergencyNumberTestList);
