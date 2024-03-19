@@ -1458,6 +1458,30 @@ public class ImsPhone extends ImsPhoneBase {
             action = CommandsInterface.CF_ACTION_DISABLE;
         }
 
+        //[BUG]-Modify-Begin by shaopan.tang 2024-03-18 FP4T-1073 CallBarring error
+        boolean isCBDeactiveAllsupport = false;
+        CarrierConfigManager configManager = (CarrierConfigManager)
+                getContext().getSystemService(Context.CARRIER_CONFIG_SERVICE);
+        PersistableBundle b = configManager.getConfigForSubId(getSubId());
+        if (b != null) {
+            isCBDeactiveAllsupport = b.getBoolean(CarrierConfigManager.KEY_CARRIER_CALLBARRING_DEACTIVE_ALL_SUPPORT_BOOL);
+        }
+        logd("setCallBarring isCBDeactiveAllsupport=" + isCBDeactiveAllsupport);
+        if (!isCBDeactiveAllsupport && facility.equals(CommandsInterface.CB_FACILITY_BA_ALL)){
+            try {
+                ImsUtInterface UT = mCT.getUtInterface();
+                String[] facilitys = new String[] { "AO", "OI", "OX", "AI" , "IR"};
+                for (String fac : facilitys) {
+                    UT.updateCallBarring(getCBTypeFromFacility(fac), action,
+                                            resp, null, serviceClass, password);
+                }
+            } catch (ImsException e) {
+                    sendErrorResponse(onComplete, e);
+            }
+            return;
+        }
+        //[BUG]-Modify-End by shaopan.tang
+
         try {
             ImsUtInterface ut = mCT.getUtInterface();
             ut.updateCallBarring(getCBTypeFromFacility(facility), action,
