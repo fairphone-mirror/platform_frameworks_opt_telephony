@@ -482,7 +482,8 @@ public class CarrierDisplayNameResolver {
             }
         } else if (mPhone.getServiceStateTracker().getCombinedRegState(getServiceState())
                 == ServiceState.STATE_IN_SERVICE) {
-            if (mPhone.isWifiCallingEnabled() && mPhone.isImsRegistered()) {
+            if (mPhone.isWifiCallingEnabled() && mPhone.isImsRegistered() && (mPhone.getImsPhone().getImsRegistrationTech()
+                == ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN)) {//[BUG]-Modify by shaopan.tang 2024-05-07 Sim status shows as Vodafone WiFi calling while no VoWifi
                 data = getCarrierDisplayNameFromWifiCallingOverride(data);
                 if (DBG) {
                     Rlog.d(TAG, "CarrierName override by wifi-calling " + data);
