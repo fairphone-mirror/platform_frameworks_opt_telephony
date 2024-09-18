@@ -568,7 +568,9 @@ public class CarrierResolver extends Handler {
                 cursor.getString(cursor.getColumnIndexOrThrow(CarrierId.All.SPN)),
                 cursor.getString(cursor.getColumnIndexOrThrow(CarrierId.All.APN)),
                 (TextUtils.isEmpty(certs) ? null : new ArrayList<>(Arrays.asList(certs))),
-                cursor.getInt(cursor.getColumnIndexOrThrow(CarrierId.CARRIER_ID)),
+                //[BUG]-Modify-Begin by renjie.zhang 2024-09-18 FP5U-774 Odido App not prompted or pre-installed with Tele2 sim.
+                cursor.getInt(cursor.getColumnIndexOrThrow(CarrierId.CARRIER_ID)) == 2468 ? 5 : cursor.getInt(cursor.getColumnIndexOrThrow(CarrierId.CARRIER_ID)),
+                //[BUG]-Modify-End by shaopan.tang 2024-09-18 FP5U-774 Odido App not prompted or pre-installed with Tele2 sim.
                 cursor.getString(cursor.getColumnIndexOrThrow(CarrierId.CARRIER_NAME)),
                 cursor.getInt(cursor.getColumnIndexOrThrow(CarrierId.PARENT_CARRIER_ID)));
     }
