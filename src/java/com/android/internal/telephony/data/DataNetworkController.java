@@ -80,6 +80,7 @@ import android.telephony.ims.ImsReasonInfo;
 import android.telephony.ims.ImsRegistrationAttributes;
 import android.telephony.ims.ImsStateCallback;
 import android.telephony.ims.RegistrationManager;
+import android.telephony.ims.stub.ImsRegistrationImplBase;
 import android.telephony.ims.feature.ImsFeature;
 import android.text.TextUtils;
 import android.util.ArrayMap;
@@ -1690,9 +1691,17 @@ public class DataNetworkController extends Handler {
             return evaluation;
         }
 
-        if (!serviceStateAllowsPSAttach(mServiceState, transport)) {
+        //[BUG]-Modify-Begin by shaopan.tang 2023-11-10 FP5-2876 MMS over vowifi failed when airplane mode enabled
+        boolean isImsRegTechIWlan = (mPhone.getImsPhone().getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN);
+        log("getImsRegistrationTech isIWlan= " + isImsRegTechIWlan);
+        if (networkRequest.hasCapability(NetworkCapabilities.NET_CAPABILITY_MMS) && isImsRegTechIWlan){
+            transport = AccessNetworkConstants.TRANSPORT_TYPE_WLAN;
+        }
+        log("transport is =" + transport + "!serviceStateAllowsPSAttach(mServiceState, transport) is :" + !serviceStateAllowsPSAttach(mServiceState, transport));
+        if (!serviceStateAllowsPSAttach(mServiceState, transport) && !isImsRegTechIWlan) {
             evaluation.addDataDisallowedReason(DataDisallowedReason.NOT_IN_SERVICE);
         }
+        //[BUG]-Modify-End by shaopan.tang
 
         // Add data disallowed reason when in Secure Mode
         addDataDisallowedReasonWhenInSecureMode(evaluation);
@@ -1753,8 +1762,11 @@ public class DataNetworkController extends Handler {
         // We are using getDesiredPowerState() instead of isRadioOn() because we also don't want
         // to setup data network when radio power is about to be turned off.
         // Besides, in legacy IWLAN mode, data should be allowed.
+        log("transport : =" + transport + "DataNetworkType is :" + getDataNetworkType(transport) + ", getDesiredPowerState :"
+             + !mPhone.getServiceStateTracker().getDesiredPowerState() + ", getRadioState : " + mPhone.mCi.getRadioState());
         if (transport == AccessNetworkConstants.TRANSPORT_TYPE_WWAN
                 && getDataNetworkType(transport) != TelephonyManager.NETWORK_TYPE_IWLAN
+                && !(mPhone.getImsPhone().getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN)//[BUG]-Modify-Begin by shaopan.tang 2023-11-10 FP5-2876 MMS over vowifi failed when airplane mode enabled
                 && (!mPhone.getServiceStateTracker().getDesiredPowerState()
                 || mPhone.mCi.getRadioState() != TelephonyManager.RADIO_POWER_ON)) {
             evaluation.addDataDisallowedReason(DataDisallowedReason.RADIO_POWER_OFF);
