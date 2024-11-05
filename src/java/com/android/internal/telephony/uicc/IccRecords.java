@@ -55,6 +55,8 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Objects;
 
+import android.util.Log;
+
 /**
  * {@hide}
  */
@@ -201,6 +203,7 @@ public abstract class IccRecords extends Handler implements IccConstants {
 
     CarrierTestOverride mCarrierTestOverride;
 
+    SpnOverride mSpnOverride;
     //Arbitrary offset for the Handler
     protected static final int HANDLER_ACTION_BASE = 0x12E500;
     protected static final int HANDLER_ACTION_NONE = HANDLER_ACTION_BASE + 0;
@@ -329,6 +332,7 @@ public abstract class IccRecords extends Handler implements IccConstants {
     public IccRecords(UiccCardApplication app, Context c, CommandsInterface ci) {
         mContext = c;
         mCi = ci;
+        mSpnOverride = new SpnOverride(mContext);
         mFh = app.getIccFileHandler();
         mParentApp = app;
         mTelephonyManager = (TelephonyManager) mContext.getSystemService(
@@ -838,6 +842,16 @@ public abstract class IccRecords extends Handler implements IccConstants {
     }
 
     protected void setServiceProviderName(String spn) {
+        /* add by zhangrenjie for FP5V-13 begin */
+        log("setServiceProviderName,spn = " + spn );
+        String carrier = getOperatorNumeric();
+        if (carrier != null && !carrier.equals("")) {
+            if ((spn == null || spn.equals("")) && mSpnOverride.containsCarrier(carrier)) {
+                spn = mSpnOverride.getSpn(carrier);
+                log(" Spn Override by config,spn = " + spn + " carrier = " + carrier);
+            }
+        }
+        /* add by zhangrenjie for FP5V-13 end */
         if (!TextUtils.equals(mSpn, spn)) {
             mSpn = spn != null ? spn.trim() : null;
             mSpnUpdatedRegistrants.notifyRegistrants();
