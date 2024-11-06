@@ -479,6 +479,14 @@ public class CarrierResolver extends Handler {
     private void updateCarrierIdAndName(int cid, String name,
                                         int specificCarrierId, String specificCarrierName,
                                         int mnoCid, boolean isSimOverride) {
+        //[BUG]-Modify-Begin by renjie.zhang 2024-11-06 FP5U-774 Odido App not prompted or pre-installed with Tele2 sim.
+
+        if(!isSimOverride){
+            cid = cid == 2468 ? 5:2468;
+            specificCarrierId = specificCarrierId == 2468 ? 5:2468;
+            logd("[updateSpecificCarrierId] Odido hardcode carrierid from 2468 to 5");
+        }
+        //[BUG]-Modify-End by renjie.zhang 2024-11-06 FP5U-774 Odido App not prompted or pre-installed with Tele2 sim.
         boolean update = false;
         if (specificCarrierId != mSpecificCarrierId) {
             logd("[updateSpecificCarrierId] from:" + mSpecificCarrierId + " to:"
@@ -1048,6 +1056,12 @@ public class CarrierResolver extends Handler {
                 carrierId = rule.mCid;
             }
         }
+        //[BUG]-Modify-Begin by renjie.zhang 2024-11-06 FP5U-774 Odido App not prompted or pre-installed with Tele2 sim.
+        if(carrierId == 2468){
+            carrierId = 5;
+            logd("[getCarrierIdFromIdentifier] Odido hardcode carrierid from 2468 to 5");
+        }
+        //[BUG]-Modify-End by renjie.zhang 2024-11-06 FP5U-774 Odido App not prompted or pre-installed with Tele2 sim.
         return carrierId;
     }
 
