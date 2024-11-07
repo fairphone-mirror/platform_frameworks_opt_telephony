@@ -1993,6 +1993,8 @@ public class SIMRecords extends IccRecords {
                 } else {
                     setServiceProviderName(null);
                     if (DBG) log("No SPN loaded in either CHPS or 3GPP");
+                    mTelephonyManager.setSimOperatorNameForPhone(
+                            mParentApp.getPhoneId(), getServiceProviderNameWithBrandOverride());
                 }
 
                 mSpnState = GetSpnFsmState.IDLE;
