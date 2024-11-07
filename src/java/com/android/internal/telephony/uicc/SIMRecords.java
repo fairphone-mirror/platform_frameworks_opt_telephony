@@ -1986,6 +1986,9 @@ public class SIMRecords extends IccRecords {
                 } else {
                     setServiceProviderName(null);
                     if (DBG) log("No SPN loaded in either CHPS or 3GPP");
+                    // FP5V-220 Porting from FP5-1927: Sim slot1 unable to display Network identifier, can only display CARD1.
+                    mTelephonyManager.setSimOperatorNameForPhone(
+                            mParentApp.getPhoneId(), getServiceProviderNameWithBrandOverride());
                 }
 
                 mSpnState = GetSpnFsmState.IDLE;
