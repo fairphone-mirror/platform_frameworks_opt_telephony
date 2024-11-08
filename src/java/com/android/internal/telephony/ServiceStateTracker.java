@@ -3459,6 +3459,16 @@ public class ServiceStateTracker extends Handler {
         updateNrStateFromPhysicalChannelConfigs(mLastPhysicalChannelConfigList, mNewSS);
         updateNtnCapability();
 
+        //[BUG]-Modify-Begin by shaopan.tang 2023-07-14 FP5V-239 Porting from 5T-2270 DUT show blank when wifi connected
+        // WHEN voice registration is not in service, but data registration is in service and rat is lte and nr state not restricted
+        // will update voice registartion to in service
+        if ((ServiceState.STATE_IN_SERVICE != mNewSS.getState()) && (ServiceState.STATE_IN_SERVICE == mNewSS.getDataRegistrationState())
+              && (mNewSS.getRilDataRadioTechnology() == ServiceState.RIL_RADIO_TECHNOLOGY_NR)){
+            log("update voice reg state to in servcie if data reg to NR while voice no serivce");
+            mNewSS.setVoiceRegState(mNewSS.getDataRegistrationState());
+        }
+        //[BUG]-Modify-End by shaopan.tang
+
         if (TelephonyUtils.IS_DEBUGGABLE && mPhone.getTelephonyTester() != null) {
             mPhone.getTelephonyTester().overrideServiceState(mNewSS);
         }
