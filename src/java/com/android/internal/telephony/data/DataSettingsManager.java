@@ -567,9 +567,32 @@ public class DataSettingsManager extends Handler {
      * @return {@code true} if data roaming is enabled by default and {@code false} otherwise.
      */
     public boolean isDefaultDataRoamingEnabled() {
-        return "true".equalsIgnoreCase(SystemProperties.get("ro.com.android.dataroaming", "false"))
-                || mPhone.getDataNetworkController().getDataConfigManager()
-                        .isDataRoamingEnabledByDefault();
+        //return "true".equalsIgnoreCase(SystemProperties.get("ro.com.android.dataroaming", "false"))
+        //        || mPhone.getDataNetworkController().getDataConfigManager()
+        //                .isDataRoamingEnabledByDefault();
+
+        // add for FP5U-14 by T2M.dengxiangyu 2023-11-30 begin
+        boolean isDataRoamingEnabled = "true".equalsIgnoreCase(SystemProperties.get("ro.com.android.dataroaming", "false"));
+        isDataRoamingEnabled &= mPhone.getDataNetworkController().getDataConfigManager().isDataRoamingEnabledByDefault();
+
+        //[BUG]-Modify-Begin by shaopan.tang 2022-12-02 [FP4S-773]Disable data roaming when other sims roaming to Orange
+        boolean isOtherSIMsRoamingtoOrange = false;
+        if (mPhone.getServiceState().getOperatorNumeric() != null){
+            isOtherSIMsRoamingtoOrange = mPhone.getServiceState().getDataRoaming()
+                && (mPhone.getServiceState().getOperatorNumeric().equals("20801")
+                        || mPhone.getServiceState().getOperatorNumeric().equals("20802"));
+        }
+
+        if (isOtherSIMsRoamingtoOrange){
+            log("set isDataRoamingEnabled to false when Other SIMs roaming to Orange");
+            isDataRoamingEnabled = false;
+        }
+
+        log("isDataRoamingEnabled: " + isDataRoamingEnabled);
+        //[BUG]-Modify-End by shaopan.tang
+
+        return isDataRoamingEnabled;
+        // add for FP5U-14 by T2M.dengxiangyu 2023-11-30 end
     }
 
     /**
