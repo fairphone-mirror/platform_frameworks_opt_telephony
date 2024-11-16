@@ -93,9 +93,9 @@ public class SpnOverride {
     }
 
     private boolean isFP5(){
-        String mBuildProduct = SystemProperties.get("ro.build.product");
-        Rlog.i(LOG_TAG,"Build Product = " + mBuildProduct + ".");
-        return "FP5".equals(mBuildProduct);
+        String fingerprint = SystemProperties.get("ro.build.fingerprint" , "");
+        Rlog.i(LOG_TAG, "Build product's fingerprint= " + fingerprint + ".");
+        return fingerprint.contains("FP5");
     }
 
     private void loadSpnOverrides() {
