@@ -545,7 +545,9 @@ public class EmergencyNumberTracker extends Handler {
     }
 
     private void cacheEmergencyDatabaseByCountry(String countryIso) {
-        int assetsDatabaseVersion;
+        /* add by zhangrenjie for FPS-194 begin */
+
+        /*int assetsDatabaseVersion;
         Map<String, Set<String>> assetNormalRoutedNumbers = new ArrayMap<>();
 
         // Read the Asset emergency number database
@@ -593,7 +595,10 @@ public class EmergencyNumberTracker extends Handler {
             mNormalRoutedNumbers = assetNormalRoutedNumbers;
         } else {
             logd("Using Ota Emergency database. Version: " + mCurrentOtaDatabaseVersion);
-        }
+        }*/
+        return;
+
+        /* add by zhangrenjie for FPS-194 end */
     }
 
     private int cacheOtaEmergencyNumberDatabase() {
