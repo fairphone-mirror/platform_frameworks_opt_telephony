@@ -1177,6 +1177,16 @@ public class SIMRecords extends IccRecords {
 
                     log("GID1: " + mGid1);
 
+                    //Modify begin by renjie.zhang FPS-233 2023/7/6
+                    if (mGid1 != null && mGid1.length() == 8 && !"FFFFFFFF".equals(mGid1)) {
+                        String firstTwoChars = mGid1.substring(0, 2);
+                        String remainingChars = mGid1.substring(2);
+                        remainingChars = remainingChars.replaceAll("F+$", "");
+                        mGid1 = firstTwoChars + remainingChars;
+                        log("processed GID1: " + mGid1);
+                    }
+                    //Modify end by renjie.zhang FPS-233 2023/7/6
+
                     break;
 
                 case EVENT_GET_GID2_DONE:
