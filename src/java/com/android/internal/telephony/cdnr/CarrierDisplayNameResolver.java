@@ -335,8 +335,8 @@ public class CarrierDisplayNameResolver {
                     : registeredPlmnName;
         }
 
-        boolean showSpn = displayRule.shouldShowSpn(spn);
-        boolean showPlmn = TextUtils.isEmpty(spn) || displayRule.shouldShowPlmn(plmn);
+        boolean showSpn = displayRule.shouldShowSpn(isRoaming());
+        boolean showPlmn = displayRule.shouldShowPnn(isRoaming());
 
         return new CarrierDisplayNameData.Builder()
                 .setSpn(spn)
@@ -539,22 +539,32 @@ public class CarrierDisplayNameResolver {
             mDisplayConditionBitmask = carrierDisplayConditionBitmask;
         }
 
-        boolean shouldShowSpn(String spn) {
+        boolean shouldShowSpn(boolean isRoaming) {
             //Check if show SPN is required.
-            Boolean showSpn = ((mDisplayConditionBitmask
+            boolean showSpn = !isRoaming || ((mDisplayConditionBitmask
                     & IccRecords.CARRIER_NAME_DISPLAY_CONDITION_BITMASK_SPN)
                     == IccRecords.CARRIER_NAME_DISPLAY_CONDITION_BITMASK_SPN);
-
-            return !TextUtils.isEmpty(spn) && showSpn;
+            if(!isRoaming && mDisplayConditionBitmask == 4) {
+                showSpn = false;
+            }
+            if(isRoaming && mDisplayConditionBitmask == 8) {
+                showSpn = true;
+            }
+            return showSpn;
         }
 
-        boolean shouldShowPlmn(String plmn) {
+        boolean shouldShowPnn(boolean isRoaming) {
             // Check if show PLMN is required.
-            Boolean showPlmn = ((mDisplayConditionBitmask
+            boolean showPnn = isRoaming || ((mDisplayConditionBitmask
                     & IccRecords.CARRIER_NAME_DISPLAY_CONDITION_BITMASK_PLMN)
                     == IccRecords.CARRIER_NAME_DISPLAY_CONDITION_BITMASK_PLMN);
-
-            return !TextUtils.isEmpty(plmn) && showPlmn;
+            if(!isRoaming && mDisplayConditionBitmask == 4) {
+                showPnn = true;
+            }
+            if(isRoaming && mDisplayConditionBitmask == 8) {
+                showPnn = false;
+            }
+            return showPnn;
         }
 
         @Override
