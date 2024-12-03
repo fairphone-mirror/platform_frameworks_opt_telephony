@@ -36,6 +36,7 @@ import android.os.Handler;
 import android.os.Message;
 import android.os.RegistrantList;
 import android.preference.PreferenceManager;
+import android.provider.Settings;
 import android.sysprop.TelephonyProperties;
 import android.telephony.AnomalyReporter;
 import android.telephony.CarrierConfigManager;
@@ -937,6 +938,16 @@ public class UiccController extends Handler {
             default:
                 break;
         }
+
+        //[BUG]-Modify-Begin by shaopan.tang 2021-08-11 FPS-271 No esim prompt when doing factory reset
+        if ((1 == phoneId) && (!TextUtils.isEmpty(legacyStringSimState) && legacyStringSimState.equals(IccCardConstants.INTENT_VALUE_ICC_READY))){
+            // mark the eUICC as provisioned so it appears in settings UI as appropriate.
+            Settings.Global.putInt(
+                mContext.getContentResolver(),
+                Settings.Global.EUICC_PROVISIONED,
+                1);
+        }
+        //[BUG]-Modify-End by shaopan.tang
 
         broadcastSimStateChanged(phoneId, legacyStringSimState, reason);
         broadcastSimCardStateChanged(phoneId, cardState);

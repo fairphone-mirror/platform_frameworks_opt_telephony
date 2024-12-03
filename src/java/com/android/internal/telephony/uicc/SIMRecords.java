@@ -1996,6 +1996,9 @@ public class SIMRecords extends IccRecords {
                 } else {
                     setServiceProviderName(null);
                     if (DBG) log("No SPN loaded in either CHPS or 3GPP");
+                    // FPS-256: Sim slot1 unable to display Network identifier, can only display CARD1.
+                    mTelephonyManager.setSimOperatorNameForPhone(
+                            mParentApp.getPhoneId(), getServiceProviderNameWithBrandOverride());
                 }
 
                 mSpnState = GetSpnFsmState.IDLE;
