@@ -87,6 +87,7 @@ import android.telephony.ims.ImsReasonInfo;
 import android.telephony.ims.ImsRegistrationAttributes;
 import android.telephony.ims.ImsStateCallback;
 import android.telephony.ims.RegistrationManager;
+import android.telephony.ims.stub.ImsRegistrationImplBase;
 import android.telephony.ims.feature.ImsFeature;
 import android.text.TextUtils;
 import android.util.ArrayMap;
@@ -1725,9 +1726,17 @@ public class DataNetworkController extends Handler {
             return evaluation;
         }
 
-        if (!serviceStateAllowsPSAttach(mServiceState, transport)) {
+        //[BUG]-Modify-Begin by shaopan.tang 2023-11-10 FPS-273 MMS over vowifi failed when airplane mode enabled
+        boolean isImsRegTechIWlan = ((mPhone.getImsPhone() != null) && (mPhone.getImsPhone().getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN));
+        log("getImsRegistrationTech isIWlan= " + isImsRegTechIWlan);
+        if (networkRequest.hasCapability(NetworkCapabilities.NET_CAPABILITY_MMS) && isImsRegTechIWlan){
+            transport = AccessNetworkConstants.TRANSPORT_TYPE_WLAN;
+        }
+        log("transport is =" + transport + "!serviceStateAllowsPSAttach(mServiceState, transport) is :" + !serviceStateAllowsPSAttach(mServiceState, transport));
+        if (!serviceStateAllowsPSAttach(mServiceState, transport) && !isImsRegTechIWlan) {
             evaluation.addDataDisallowedReason(DataDisallowedReason.NOT_IN_SERVICE);
         }
+        //[BUG]-Modify-End by shaopan.tang
 
         // Check SIM state
 // QTI_BEGIN: 2025-02-07: Telephony: Telephony-Data: Decouple Qualcomm value adds.
@@ -1808,10 +1817,13 @@ public class DataNetworkController extends Handler {
 // QTI_BEGIN: 2022-10-07: Telephony: Allow data call in legacy IWLAN mode
         // Besides, in legacy IWLAN mode, data should be allowed.
 // QTI_END: 2022-10-07: Telephony: Allow data call in legacy IWLAN mode
+        log("transport : =" + transport + "DataNetworkType is :" + getDataNetworkType(transport) + ", getDesiredPowerState :"
+             + !mPhone.getServiceStateTracker().getDesiredPowerState() + ", getRadioState : " + mPhone.mCi.getRadioState());
         if (transport == AccessNetworkConstants.TRANSPORT_TYPE_WWAN
 // QTI_BEGIN: 2022-10-07: Telephony: Allow data call in legacy IWLAN mode
                 && getDataNetworkType(transport) != TelephonyManager.NETWORK_TYPE_IWLAN
 // QTI_END: 2022-10-07: Telephony: Allow data call in legacy IWLAN mode
+                && !((mPhone.getImsPhone() != null) && (mPhone.getImsPhone().getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN))//[BUG]-Modify-Begin by shaopan.tang 2023-11-10 FPS-273 MMS over vowifi failed when airplane mode enabled
                 && (!mPhone.getServiceStateTracker().getDesiredPowerState()
                 || mPhone.mCi.getRadioState() != TelephonyManager.RADIO_POWER_ON)) {
             evaluation.addDataDisallowedReason(DataDisallowedReason.RADIO_POWER_OFF);
