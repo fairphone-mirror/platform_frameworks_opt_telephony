@@ -44,6 +44,7 @@ import android.telephony.ServiceState;
 import android.telephony.SignalStrength;
 import android.telephony.SubscriptionInfo;
 import android.telephony.TelephonyDisplayInfo;
+import android.telephony.TelephonyManager;
 import android.util.IndentingPrintWriter;
 import android.util.LocalLog;
 
@@ -55,6 +56,7 @@ import com.android.internal.telephony.flags.FeatureFlagsImpl;
 import com.android.internal.telephony.subscription.SubscriptionInfoInternal;
 import com.android.internal.telephony.subscription.SubscriptionManagerService;
 import com.android.internal.telephony.util.NotificationChannelController;
+import com.android.internal.telephony.data.DataSettingsManager.DataSettingsManagerCallback;
 import com.android.telephony.Rlog;
 
 
@@ -89,6 +91,8 @@ public class AutoDataSwitchController extends Handler {
     public static final int EVALUATION_REASON_SIM_LOADED = 7;
     /** Voice call ended. */
     public static final int EVALUATION_REASON_VOICE_CALL_END = 8;
+    private DataSettingsManagerCallback mDataSettingsManagerCallback;
+
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = "EVALUATION_REASON_",
             value = {EVALUATION_REASON_REGISTRATION_STATE_CHANGED,
@@ -445,6 +449,16 @@ public class AutoDataSwitchController extends Handler {
             phone.getServiceStateTracker().registerForServiceStateChanged(this,
                     EVENT_SERVICE_STATE_CHANGED, phoneId);
             mPhonesSignalStatus[phoneId].mListeningForEvents = true;
+            // FPS-420[begin]: When the data preference is set to SIM2, the status bar will display the data from SIM1 shortly
+            mDataSettingsManagerCallback = new DataSettingsManagerCallback(this::post) {
+                @Override
+                public void onDataEnabledOverrideChanged(boolean enabled, @TelephonyManager.MobileDataPolicy int policy) {
+                    log("onDataEnabledOverrideChanged enabled =" + enabled + " policy = " + policy);
+                    onEvaluateAutoDataSwitch(EVALUATION_REASON_DEFAULT_NETWORK_CHANGED);
+                }
+            };
+            phone.getDataSettingsManager().registerCallback(mDataSettingsManagerCallback);
+            // FPS-420[end]: When the data preference is set to SIM2, the status bar will display the data from SIM1 shortly
         } else {
             loge("Unexpected null phone " + phoneId + " when register all events");
         }
@@ -460,6 +474,9 @@ public class AutoDataSwitchController extends Handler {
             phone.getDisplayInfoController().unregisterForTelephonyDisplayInfoChanged(this);
             phone.getSignalStrengthController().unregisterForSignalStrengthChanged(this);
             phone.getServiceStateTracker().unregisterForServiceStateChanged(this);
+            // FPS-420[begin]: When the data preference is set to SIM2, the status bar will display the data from SIM1 shortly
+            if (mDataSettingsManagerCallback != null) phone.getDataSettingsManager().unregisterCallback(mDataSettingsManagerCallback);
+            // FPS-420[end]: When the data preference is set to SIM2, the status bar will display the data from SIM1 shortly
             mPhonesSignalStatus[phoneId].mListeningForEvents = false;
         } else {
             loge("Unexpected out of bound phone " + phoneId + " when unregister all events");
@@ -489,6 +506,7 @@ public class AutoDataSwitchController extends Handler {
         AsyncResult ar;
         Object obj;
         int phoneId;
+        log("msg.what = "+msg.what);
         switch (msg.what) {
             case EVENT_SERVICE_STATE_CHANGED:
                 ar = (AsyncResult) msg.obj;
@@ -659,6 +677,7 @@ public class AutoDataSwitchController extends Handler {
      */
     private void onEvaluateAutoDataSwitch(@AutoDataSwitchEvaluationReason int reason) {
         // auto data switch feature is disabled.
+        log("onEvaluateAutoDataSwitch: reason = "+reason);
         if (mAutoDataSwitchAvailabilityStabilityTimeThreshold < 0) return;
         int defaultDataSubId = mSubscriptionManagerService.getDefaultDataSubId();
         // check is valid DSDS
@@ -958,7 +977,17 @@ public class AutoDataSwitchController extends Handler {
      * @return {@code true} If the feature of switching to roaming non DDS is enabled.
      */
     private boolean isNddsRoamingEnabled() {
-        return sFeatureFlags.autoDataSwitchAllowRoaming() && mAllowNddsRoaming;
+        // FPS-420[begin]: When the data preference is set to SIM2, the status bar will display the data from SIM1 shortly
+        boolean adsSwitchEnabled = false;
+        for (Phone phone : PhoneFactory.getPhones()) {
+            if (phone.getDataSettingsManager().isMobileDataPolicyEnabled(TelephonyManager.MOBILE_DATA_POLICY_AUTO_DATA_SWITCH)) {
+                adsSwitchEnabled = true;
+                break;
+            }
+        }
+        log("isNddsRoamingEnabled: adsSwitchEnabled = " + adsSwitchEnabled);
+        // FPS-420[end]: When the data preference is set to SIM2, the status bar will display the data from SIM1 shortly
+        return sFeatureFlags.autoDataSwitchAllowRoaming() && mAllowNddsRoaming && adsSwitchEnabled;
     }
 
     /**
