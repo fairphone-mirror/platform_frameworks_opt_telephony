@@ -3009,6 +3009,24 @@ public abstract class SMSDispatcher extends Handler {
     }
 
     public boolean isIms() {
+        final long token = Binder.clearCallingIdentity();// modify by T2M.zhang renjie for FP4S-403 22-7-28
+        // add by T2M.dengxiangyu for FP4-61 2021-04-14 begin
+        boolean smsOverImsEnabled = false;
+        CarrierConfigManager configManager = (CarrierConfigManager) mContext.getSystemService(
+                Context.CARRIER_CONFIG_SERVICE);
+        PersistableBundle pb = null;
+        pb = configManager.getConfigForSubId(mPhone.getSubId());
+        if (pb != null) {
+            smsOverImsEnabled = pb.getBoolean(CarrierConfigManager.KEY_SMS_OVER_IMS_ENABLED_BOOLEAN);
+            Rlog.e(TAG, "smsOverImsEnabled: " + smsOverImsEnabled);
+        }
+
+        if (!smsOverImsEnabled) {
+            return false;
+        }
+        // add by T2M.dengxiangyu for FP4-61 2021-04-14 end
+        Binder.restoreCallingIdentity(token);// modify by T2M.zhang renjie for FP4S-403 22-7-28
+
         if (mSmsDispatchersController != null) {
             return mSmsDispatchersController.isIms();
         } else {
