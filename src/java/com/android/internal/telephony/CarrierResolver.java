@@ -482,9 +482,14 @@ public class CarrierResolver extends Handler {
         //[BUG]-Modify-Begin by renjie.zhang 2024-11-06 FP5U-774 Odido App not prompted or pre-installed with Tele2 sim.
 
         if(!isSimOverride){
-            cid = cid == 2468 ? 5:2468;
-            specificCarrierId = specificCarrierId == 2468 ? 5:2468;
-            logd("[updateSpecificCarrierId] Odido hardcode carrierid from 2468 to 5");
+            if (cid == 2468) {
+                cid = 5;
+                logd("[updateSpecificCarrierId] Odido hardcode cid from 2468 to 5");
+            }
+            if (specificCarrierId == 2468) {
+                specificCarrierId = 5;
+                logd("[updateSpecificCarrierId] Odido hardcode specificCarrierId from 2468 to 5");
+            }
         }
         //[BUG]-Modify-End by renjie.zhang 2024-11-06 FP5U-774 Odido App not prompted or pre-installed with Tele2 sim.
         boolean update = false;
