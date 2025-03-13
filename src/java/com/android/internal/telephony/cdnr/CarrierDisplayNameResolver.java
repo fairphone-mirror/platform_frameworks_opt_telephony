@@ -307,6 +307,7 @@ public class CarrierDisplayNameResolver {
         String registeredPlmnNumeric = getServiceState().getOperatorNumeric();
 
         String spn = getEfSpn();
+        String dataSpn = spn;//Add by renjie.zhang 2025.3.13 for FP5V-804
 
         // Resolve the PLMN network name
         List<OperatorPlmnInfo> efOpl = getEfOpl();
@@ -340,6 +341,7 @@ public class CarrierDisplayNameResolver {
 
         return new CarrierDisplayNameData.Builder()
                 .setSpn(spn)
+                .setDataSpn(dataSpn)//Add by renjie.zhang 2025.3.13 for FP5V-804
                 .setShowSpn(showSpn)
                 .setPlmn(plmn)
                 .setShowPlmn(showPlmn)
