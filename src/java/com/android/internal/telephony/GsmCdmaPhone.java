@@ -1528,7 +1528,8 @@ public class GsmCdmaPhone extends Phone {
                 CarrierConfigManager.KEY_SUPPORT_WPS_OVER_IMS_BOOL);
         boolean useOnlyDialedSimEccList = carrierConfig.getBoolean(
                 CarrierConfigManager.KEY_USE_ONLY_DIALED_SIM_ECC_LIST_BOOL);
-
+        boolean allowNonUTSuppServiceCode = carrierConfig
+                .getBoolean("allow_ussd_via_non_ut_bool",false);//Modify by renjie.zhang FPS-1422 2025/3/23
 
         TelephonyManager tm = mContext.getSystemService(TelephonyManager.class);
         boolean isEmergency;
@@ -1656,7 +1657,7 @@ public class GsmCdmaPhone extends Phone {
         }
 
         if ((useImsForCall && (!isMmiCode || isPotentialUssdCode))
-                || (isMmiCode && useImsForUt)
+                || (isMmiCode && (useImsForUt || allowNonUTSuppServiceCode))//Modify by renjie.zhang FPS-1422 2025/3/23
 // QTI_BEGIN: 2021-02-03: Telephony: IMS: Allow dial when UE is PS only attached
                 || useImsForEmergency
 // QTI_END: 2021-02-03: Telephony: IMS: Allow dial when UE is PS only attached
@@ -1697,7 +1698,7 @@ public class GsmCdmaPhone extends Phone {
 // QTI_BEGIN: 2018-03-10: Telephony: IMS: Allow USSD request in airplane mode
                 && !isEmergency /* non-emergency call */
 // QTI_END: 2018-03-10: Telephony: IMS: Allow USSD request in airplane mode
-                && !(isMmiCode && useImsForUt) /* not UT */
+                && !(isMmiCode && (useImsForUt || allowNonUTSuppServiceCode)) /* not UT */  //Modify begin by renjie.zhang FPS-1422 2025/3/23
                 /* If config_allow_ussd_over_ims is false, USSD is sent over the CS pipe instead */
                 && !isPotentialUssdCode) {
             throw new CallStateException(
