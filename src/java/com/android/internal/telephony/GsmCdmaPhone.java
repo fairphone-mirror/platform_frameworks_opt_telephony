@@ -1490,7 +1490,7 @@ public class GsmCdmaPhone extends Phone {
         boolean useOnlyDialedSimEccList = carrierConfig.getBoolean(
                 CarrierConfigManager.KEY_USE_ONLY_DIALED_SIM_ECC_LIST_BOOL);
         boolean allowNonUTSuppServiceCode = carrierConfig
-                .getBoolean("allow_ussd_via_non_ut_bool",false);//Modify by renjie.zhang FPS-1422 2025/3/23
+                .getBoolean("allow_ussd_via_apm_ut_bool",true);//Modify by renjie.zhang FPS-1422 2025/3/23
 
         TelephonyManager tm = mContext.getSystemService(TelephonyManager.class);
         boolean isEmergency;
