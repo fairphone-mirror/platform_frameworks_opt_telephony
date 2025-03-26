@@ -71,6 +71,8 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import android.telephony.SubscriptionManager;
+
 /**
  * Recommend a data phone to use based on its availability.
  */
@@ -973,22 +975,41 @@ public class AutoDataSwitchController extends Handler {
         return mScoreTolerance >= 0 && mAutoDataSwitchPerformanceStabilityTimeThreshold >= 0;
     }
 
+    // FPS-420[begin]: When the data preference is set to SIM2, the status bar will display the data from SIM1 shortly
+    private int getNonDdsPhoneId() {
+        for (int phoneId = 0; phoneId < getPhoneCount(); phoneId++) {
+            int[] subIds = SubscriptionManager.getSubId(phoneId);
+            if (subIds != null
+                    && subIds.length > 0
+                    && subIds[0] != SubscriptionManager.getDefaultDataSubscriptionId()) {
+
+                return phoneId;
+            }
+        }
+        return SubscriptionManager.INVALID_PHONE_INDEX;
+    }
+
+    private int getPhoneCount() {
+        return ((TelephonyManager) mContext.getSystemService(
+                Context.TELEPHONY_SERVICE)).getPhoneCount();
+    }
+
     /**
      * @return {@code true} If the feature of switching to roaming non DDS is enabled.
      */
     private boolean isNddsRoamingEnabled() {
-        // FPS-420[begin]: When the data preference is set to SIM2, the status bar will display the data from SIM1 shortly
+
         boolean adsSwitchEnabled = false;
-        for (Phone phone : PhoneFactory.getPhones()) {
-            if (phone.getDataSettingsManager().isMobileDataPolicyEnabled(TelephonyManager.MOBILE_DATA_POLICY_AUTO_DATA_SWITCH)) {
-                adsSwitchEnabled = true;
-                break;
-            }
+        int nDDSPhoneId = getNonDdsPhoneId();
+        logl("getNonDdsPhoneId: " + nDDSPhoneId);
+        if(nDDSPhoneId != SubscriptionManager.INVALID_PHONE_INDEX){
+            adsSwitchEnabled = PhoneFactory.getPhone(nDDSPhoneId).getDataSettingsManager().isMobileDataPolicyEnabled(TelephonyManager.MOBILE_DATA_POLICY_AUTO_DATA_SWITCH);
         }
+
         log("isNddsRoamingEnabled: adsSwitchEnabled = " + adsSwitchEnabled);
-        // FPS-420[end]: When the data preference is set to SIM2, the status bar will display the data from SIM1 shortly
         return sFeatureFlags.autoDataSwitchAllowRoaming() && mAllowNddsRoaming && adsSwitchEnabled;
     }
+    // FPS-420[end]: When the data preference is set to SIM2, the status bar will display the data from SIM1 shortly
 
     /**
      * Called when the current environment suits auto data switch.
