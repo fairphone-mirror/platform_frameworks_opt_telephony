@@ -2309,7 +2309,7 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
 
                 // Set the RTT mode to 1 if sim supports RTT and if the connection has
                 // valid RTT text stream
-                if (isRttSupported() && conn.hasRttTextStream() && isStartRttCall && isRttOn()) {
+                if (isRttSupported() && conn.hasRttTextStream() && isStartRttCall) {//&& isRttOn()
                     if (DBG) log("dialInternal: setting RTT mode to full");
                     profile.mMediaProfile.mRttMode = ImsStreamMediaProfile.RTT_MODE_FULL;
                 }
@@ -2338,7 +2338,7 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
             }
 
             // Override RTT mode as per operator requirements not supported by AOSP
-            if (isStartRttCall && canMakeRttCall(profile, isEmergencyCall)) {
+            if (isRttSupported() && isRttOn() && isStartRttCall && canMakeRttCall(profile, isEmergencyCall)) {
                 int mode = QtiImsUtils.getRttOperatingMode(
                         mPhone.getPhoneId(), mPhone.getContext());
                 if (DBG) log("dialInternal: set RTT operation mode: " + mode);
