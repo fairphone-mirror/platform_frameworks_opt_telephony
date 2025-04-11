@@ -2564,6 +2564,18 @@ public class GsmCdmaPhone extends Phone {
         Rlog.d(LOG_TAG, "useSsOverIms: isUtEnabled()= " + isUtEnabled +
                 " isCsRetry(onComplete))= " + isCsRetry(onComplete));
 
+        //[BUG]-Modify-Begin by shaopan.tang FPS-1444 Callbarring should not via ims when in 2G
+        int calcVrat = getCsCallRadioTech();
+        Rlog.d(LOG_TAG, "useSsOverIms: calcVrat = " + calcVrat);
+        if (calcVrat == ServiceState.RIL_RADIO_TECHNOLOGY_GSM
+                || calcVrat == ServiceState.RIL_RADIO_TECHNOLOGY_GPRS
+                || calcVrat == ServiceState.RIL_RADIO_TECHNOLOGY_EDGE
+                || calcVrat == ServiceState.RIL_RADIO_TECHNOLOGY_UMTS){
+            Rlog.d(LOG_TAG, "useSsOverIms: return false when in 2G/3G coverage ");
+            return false;
+        }
+        //[BUG]-Modify-End by shaopan.tang
+
         if (isUtEnabled && !isCsRetry(onComplete)) {
             return true;
         }
