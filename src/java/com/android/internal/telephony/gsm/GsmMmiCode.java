@@ -1284,6 +1284,11 @@ public final class GsmMmiCode extends Handler implements MmiCode {
         } catch (RuntimeException exc) {
             mState = State.FAILED;
             mMessage = mContext.getText(com.android.internal.R.string.mmiError);
+            // FPS-2593[begin]:  Pop-up missing that USSD codes only work when 2G is enabled
+            if (is2gDisabled(getPhone())) {
+                mMessage = mContext.getText(com.android.internal.R.string.mmiError_2g);
+            }
+            // FPS-2593[end]:  Pop-up missing that USSD codes only work when 2G is enabled
             Rlog.d(LOG_TAG, "processCode: RuntimeException=" + exc);
             mPhone.onMMIDone(this);
         }
@@ -1479,9 +1484,33 @@ public final class GsmMmiCode extends Handler implements MmiCode {
                         com.android.internal.R.string.mmiErrorNotSupported);
             }
         }
-
+        // FPS-2593[begin]:  Pop-up missing that USSD codes only work when 2G is enabled
+        if (is2gDisabled(getPhone())) {
+            return mContext.getText(com.android.internal.R.string.mmiError_2g);
+        }
+        // FPS-2593[end]:  Pop-up missing that USSD codes only work when 2G is enabled
         return mContext.getText(com.android.internal.R.string.mmiError);
     }
+
+    // FPS-2593[begin]:  Pop-up missing that USSD codes only work when 2G is enabled
+    /**
+     * Returns true if 2G is disabled.
+     */
+    private boolean is2gDisabled(Phone phone) {
+        if (phone == null) {
+            Rlog.d(LOG_TAG, "is2gDisabled: phone is null");
+            return false;
+        }
+        TelephonyManager tm = phone.getContext().getSystemService(TelephonyManager.class);
+
+        long bitmask2g = TelephonyManager.NETWORK_CLASS_BITMASK_2G;
+        long currentlyAllowedNetworkTypes = tm.getAllowedNetworkTypesForReason(
+                TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_ENABLE_2G);
+        boolean is2gEnabled = (currentlyAllowedNetworkTypes & bitmask2g) != 0;
+        Rlog.d(LOG_TAG, "is2gDisabled: is2gEnabled = " +is2gEnabled);
+        return !is2gEnabled;
+    }
+    // FPS-2593[end]:  Pop-up missing that USSD codes only work when 2G is enabled
 
     @UnsupportedAppUsage
     private CharSequence getScString() {

@@ -1142,10 +1142,33 @@ public final class ImsPhoneMmiCode extends Handler implements MmiCode {
         } catch (RuntimeException exc) {
             mState = State.FAILED;
             mMessage = mContext.getText(com.android.internal.R.string.mmiError);
+            // FPS-2593[begin]:  Pop-up missing that USSD codes only work when 2G is enabled
+            if (is2gDisabled(getPhone())) {
+                mMessage = mContext.getText(com.android.internal.R.string.mmiError_2g);
+            }
             Rlog.d(LOG_TAG, "processCode: RuntimeException = " + exc);
             mPhone.onMMIDone(this);
         }
     }
+
+    /**
+     * Returns true if 2G is disabled.
+     */
+    private boolean is2gDisabled(Phone phone) {
+        if (phone == null) {
+            Rlog.d(LOG_TAG, "is2gDisabled: phone is null");
+            return false;
+        }
+        TelephonyManager tm = phone.getContext().getSystemService(TelephonyManager.class);
+
+        long bitmask2g = TelephonyManager.NETWORK_CLASS_BITMASK_2G;
+        long currentlyAllowedNetworkTypes = tm.getAllowedNetworkTypesForReason(
+                TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_ENABLE_2G);
+        boolean is2gEnabled = (currentlyAllowedNetworkTypes & bitmask2g) != 0;
+        Rlog.d(LOG_TAG, "is2gDisabled: is2gEnabled = " +is2gEnabled);
+        return !is2gEnabled;
+    }
+    // FPS-2593[end]:  Pop-up missing that USSD codes only work when 2G is enabled
 
     private boolean isUssdOverImsAllowed() {
         if (mContext.getResources().getBoolean(
@@ -1355,9 +1378,17 @@ public final class ImsPhoneMmiCode extends Handler implements MmiCode {
 
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     private CharSequence getErrorMessage(AsyncResult ar) {
-        CharSequence errorMessage;
-        return ((errorMessage = getMmiErrorMessage(ar)) != null) ? errorMessage :
-                mContext.getText(com.android.internal.R.string.mmiError);
+        // FPS-2593[begin]:  Pop-up missing that USSD codes only work when 2G is enabled
+        CharSequence errorMessage = getMmiErrorMessage(ar);
+        if (errorMessage == null){
+            errorMessage = mContext.getText(com.android.internal.R.string.mmiError);
+        }
+        if (errorMessage.equals(mContext.getText(com.android.internal.R.string.mmiError)) && is2gDisabled(getPhone())) {
+            errorMessage = mContext.getText(com.android.internal.R.string.mmiError_2g);
+        }
+        Rlog.d(LOG_TAG, "getErrorMessage."+errorMessage);
+        // FPS-2593[end]:  Pop-up missing that USSD codes only work when 2G is enabled
+        return errorMessage;
     }
 
     @VisibleForTesting
