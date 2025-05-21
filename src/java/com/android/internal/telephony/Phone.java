@@ -4297,14 +4297,24 @@ public abstract class Phone extends Handler implements PhoneInternalInterface {
     public boolean isImsRegistered() {
         Phone imsPhone = mImsPhone;
         boolean isImsRegistered = false;
-        if (imsPhone != null) {
+        /*if (imsPhone != null) {
             isImsRegistered = imsPhone.isImsRegistered();
         } else {
             ServiceStateTracker sst = getServiceStateTracker();
             if (sst != null) {
                 isImsRegistered = sst.isImsRegistered();
             }
+        }*/
+       //Mod for FPS-2611 ims register state not update begin
+        ServiceStateTracker sst = getServiceStateTracker();
+        if (sst != null) {
+           isImsRegistered = sst.isImsRegistered();
+           Rlog.d(mLogTag, "via sst isImsRegistered  =" + isImsRegistered);
+        } else if (imsPhone != null) {
+           isImsRegistered = imsPhone.isImsRegistered();
+           Rlog.d(mLogTag, "via imsPhone isImsRegistered  =" + isImsRegistered);
         }
+        //Mod for FPS-2611 ims register state not update begin
         Rlog.d(mLogTag, "isImsRegistered =" + isImsRegistered);
         return isImsRegistered;
     }
