@@ -92,6 +92,7 @@ import android.telephony.TelephonyManager;
 import android.telephony.UiccAccessRule;
 import android.telephony.UssdResponse;
 import android.telephony.ims.ImsCallProfile;
+import android.telephony.ims.stub.ImsRegistrationImplBase;
 import android.text.TextUtils;
 import android.util.ArraySet;
 import android.util.Log;
@@ -2562,6 +2563,13 @@ public class GsmCdmaPhone extends Phone {
 
         Rlog.d(LOG_TAG, "useSsOverIms: isUtEnabled()= " + isUtEnabled +
                 " isCsRetry(onComplete))= " + isCsRetry(onComplete));
+
+        //[BUG]-Modify-Begin by shaopan.tang FP5V-993 CallForward should via ims when in VoWIFI
+        if (mImsPhone != null && (mImsPhone.getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN)) {
+            Rlog.d(LOG_TAG, "useSsOverIms: return true when in VoWIFI ");
+            return true;
+        }
+        //[BUG]-Modify-End by shaopan.tang
 
         if (isUtEnabled && !isCsRetry(onComplete)) {
             return true;
