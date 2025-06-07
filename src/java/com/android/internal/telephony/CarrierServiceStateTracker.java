@@ -34,6 +34,7 @@ import android.os.PersistableBundle;
 import android.preference.PreferenceManager;
 import android.provider.Settings;
 import android.telephony.CarrierConfigManager;
+import android.telephony.ims.stub.ImsRegistrationImplBase;
 import android.telephony.RadioAccessFamily;
 import android.telephony.ServiceState;
 import android.telephony.SubscriptionManager;
@@ -417,6 +418,32 @@ public class CarrierServiceStateTracker extends Handler {
             Rlog.i(LOG_TAG, "sendNotification: silencing NOTIFICATION_EMERGENCY_NETWORK");
             return;
         }
+
+        //[BUG]-Modify Begin by shaopan.tang 2025-06-06 FPS-2965 DUT showing wrong pop-up notification "EC call unavailable require a mobile network " when WIFI calling is enabled
+        Rlog.i(LOG_TAG, "sendNotification: TypeId " + notificationType.getTypeId());
+        PersistableBundle config =
+                CarrierConfigManager.getCarrierConfigSubset(
+                        mPhone.getContext(),
+                        mPhone.getSubId(),
+                        CarrierConfigManager.KEY_CARRIER_SHOW_REQUIRE_MOBILE_NETWORK_WHEN_VOWIFI_ON_FOR_EMERGENCY_BOOL);
+        if (config.isEmpty()) {
+            Rlog.i(LOG_TAG, "sendNotification: fail to get carrier configs.");
+            return;
+        }
+        boolean showRequireMobileNetworkNotification = config.getBoolean(
+                CarrierConfigManager.KEY_CARRIER_SHOW_REQUIRE_MOBILE_NETWORK_WHEN_VOWIFI_ON_FOR_EMERGENCY_BOOL, false);
+
+        int regTech = ImsRegistrationImplBase.REGISTRATION_TECH_NONE;
+        if (mPhone.getImsPhone() != null) {
+            regTech = mPhone.getImsPhone().getImsRegistrationTech();
+        }
+        Rlog.i(LOG_TAG, "regTech: " + regTech + " , showRequireMobileNetworkNotification: " + showRequireMobileNetworkNotification);
+        if ((notificationType.getTypeId() == NOTIFICATION_EMERGENCY_NETWORK) && !showRequireMobileNetworkNotification
+                    && (ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN == regTech)){
+            Rlog.i(LOG_TAG, "sendNotification: Hide NOTIFICATION_EMERGENCY_NETWORK when EC over VoWiFi supported");
+            return;
+        }
+        //[BUG]-Modify End by shaopan.tang
 
         Notification.Builder builder = getNotificationBuilder(notificationType);
         // set some common attributes
