@@ -2216,6 +2216,12 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
         EcbmHandler.getInstance().handleTimerInEmergencyCallbackMode(action);
     }
 
+    //[BUG]-Modify begin by shaopan.tang 2025-06-21 FPS-2861 Not possible to perform RTT MO call by pushing a RTT button
+    private String convertRttPhoneId(int phoneId) {
+        return phoneId != 0 ? Integer.toString(phoneId) : "";
+    }
+    //[BUG]-Modify end by shaopan.tang
+
     private void dialInternal(ImsPhoneConnection conn, int clirMode, int videoState,
             Bundle intentExtras) {
         dialInternal(conn, clirMode, videoState, ImsReasonInfo.CODE_UNSPECIFIED,
@@ -2281,8 +2287,14 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
                             intentExtras.getString(TelecomManager.EXTRA_CALL_SUBJECT));
                 }
 
+                //[BUG]-Modify begin by shaopan.tang 2025-06-21 FPS-2861 Not possible to perform RTT MO call by pushing a RTT button
+                int option = Settings.Secure.getInt(mPhone.getContext().getContentResolver(),
+                                       "dialer_rtt_configuration" + convertRttPhoneId(mPhone.getPhoneId()), 0 /* Invalid value */);
+                if (DBG) log("dialInternal: dialer_rtt_configuration = " + option);
+                boolean defaultRttCallval = (option == 1) ? true : false;
                 boolean isExtraStartRttCall = intentExtras.getBoolean(
-                    android.telecom.TelecomManager.EXTRA_START_CALL_WITH_RTT, true);
+                    android.telecom.TelecomManager.EXTRA_START_CALL_WITH_RTT, defaultRttCallval);
+                //[BUG]-Modify end by shaopan.tang
                 boolean isSettingStartRttCall = QtiImsUtils.canStartRttCall(mPhone.getPhoneId(),
                                                                             mPhone.getContext());
                 isStartRttCall = isExtraStartRttCall && isSettingStartRttCall;
@@ -2309,7 +2321,7 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
 
                 // Set the RTT mode to 1 if sim supports RTT and if the connection has
                 // valid RTT text stream
-                if (isRttSupported() && conn.hasRttTextStream() && isStartRttCall) {//&& isRttOn()
+                if (isRttSupported() && conn.hasRttTextStream() && isStartRttCall && isRttOn()) {
                     if (DBG) log("dialInternal: setting RTT mode to full");
                     profile.mMediaProfile.mRttMode = ImsStreamMediaProfile.RTT_MODE_FULL;
                 }
@@ -2338,7 +2350,7 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
             }
 
             // Override RTT mode as per operator requirements not supported by AOSP
-            if (isRttSupported() && isRttOn() && isStartRttCall && canMakeRttCall(profile, isEmergencyCall)) {
+            if (isStartRttCall && canMakeRttCall(profile, isEmergencyCall)) {
                 int mode = QtiImsUtils.getRttOperatingMode(
                         mPhone.getPhoneId(), mPhone.getContext());
                 if (DBG) log("dialInternal: set RTT operation mode: " + mode);
