@@ -2216,12 +2216,6 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
         EcbmHandler.getInstance().handleTimerInEmergencyCallbackMode(action);
     }
 
-    //[BUG]-Modify begin by shaopan.tang 2025-06-21 FP5V-1017 Not possible to perform RTT MO call by pushing a RTT button
-    private String convertRttPhoneId(int phoneId) {
-        return phoneId != 0 ? Integer.toString(phoneId) : "";
-    }
-    //[BUG]-Modify end by shaopan.tang
-
     private void dialInternal(ImsPhoneConnection conn, int clirMode, int videoState,
             Bundle intentExtras) {
         dialInternal(conn, clirMode, videoState, ImsReasonInfo.CODE_UNSPECIFIED,
@@ -2288,12 +2282,8 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
                 }
 
                 //[BUG]-Modify begin by shaopan.tang 2025-06-21 FP5V-1017 Not possible to perform RTT MO call by pushing a RTT button
-                int option = Settings.Secure.getInt(mPhone.getContext().getContentResolver(),
-                                       "dialer_rtt_configuration" + convertRttPhoneId(mPhone.getPhoneId()), 0 /* Invalid value */);
-                if (DBG) log("dialInternal: dialer_rtt_configuration = " + option);
-                boolean defaultRttCallval = (option == 1) ? true : false;
                 boolean isExtraStartRttCall = intentExtras.getBoolean(
-                    android.telecom.TelecomManager.EXTRA_START_CALL_WITH_RTT, defaultRttCallval);
+                    android.telecom.TelecomManager.EXTRA_START_CALL_WITH_RTT, false);
                 //[BUG]-Modify end by shaopan.tang
                 boolean isSettingStartRttCall = QtiImsUtils.canStartRttCall(mPhone.getPhoneId(),
                                                                             mPhone.getContext());
