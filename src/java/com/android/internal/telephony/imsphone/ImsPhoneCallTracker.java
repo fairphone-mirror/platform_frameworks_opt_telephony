@@ -2249,12 +2249,6 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
 // QTI_END: 2019-04-16: Telephony: Handle ECBM mode for both the SUBs to place calls in ECBM mode
     }
 
-    //[BUG]-Modify begin by shaopan.tang 2025-06-21 FPS-2861 Not possible to perform RTT MO call by pushing a RTT button
-    private String convertRttPhoneId(int phoneId) {
-        return phoneId != 0 ? Integer.toString(phoneId) : "";
-    }
-    //[BUG]-Modify end by shaopan.tang
-
     private void dialInternal(ImsPhoneConnection conn, int clirMode, int videoState,
             Bundle intentExtras) {
 // QTI_BEGIN: 2020-03-19: Telephony: Ims: Pack <RetryCallFailreason> and <RetryCallFailNetworkType>
@@ -2330,18 +2324,14 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
                             intentExtras.getString(TelecomManager.EXTRA_CALL_SUBJECT));
                 }
 
-                //[BUG]-Modify begin by shaopan.tang 2025-06-21 FPS-2861 Not possible to perform RTT MO call by pushing a RTT button
 // QTI_BEGIN: 2021-01-23: Telephony: IMS: Remove RTT related test code
-                int option = Settings.Secure.getInt(mPhone.getContext().getContentResolver(),
-                                       "dialer_rtt_configuration" + convertRttPhoneId(mPhone.getPhoneId()), 0 /* Invalid value */);
-                if (DBG) log("dialInternal: dialer_rtt_configuration = " + option);
-                boolean defaultRttCallval = (option == 1) ? true : false;
                 boolean isExtraStartRttCall = intentExtras.getBoolean(
 // QTI_END: 2021-01-23: Telephony: IMS: Remove RTT related test code
 // QTI_BEGIN: 2019-09-18: Telephony: IMS: Add check for EXTRA_START_CALL_WITH_RTT
-                    android.telecom.TelecomManager.EXTRA_START_CALL_WITH_RTT, defaultRttCallval);
-// QTI_END: 2019-09-18: Telephony: IMS: Add check for EXTRA_START_CALL_WITH_RTT
+                //[BUG]-Modify begin by shaopan.tang 2025-06-21 FPS-2861 Not possible to perform RTT MO call by pushing a RTT button
+                    android.telecom.TelecomManager.EXTRA_START_CALL_WITH_RTT, false);
                 //[BUG]-Modify end by shaopan.tang
+// QTI_END: 2019-09-18: Telephony: IMS: Add check for EXTRA_START_CALL_WITH_RTT
 // QTI_BEGIN: 2021-01-23: Telephony: IMS: Remove RTT related test code
                 boolean isSettingStartRttCall = QtiImsUtils.canStartRttCall(mPhone.getPhoneId(),
                                                                             mPhone.getContext());
