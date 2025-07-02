@@ -2564,9 +2564,14 @@ public class GsmCdmaPhone extends Phone {
         Rlog.d(LOG_TAG, "useSsOverIms: isUtEnabled()= " + isUtEnabled +
                 " isCsRetry(onComplete))= " + isCsRetry(onComplete));
 
+        //[BUG]-Modify-Begin by renjie.zhang FP5V-949
         //[BUG]-Modify-Begin by shaopan.tang FP5V-993 CallForward should via ims when in VoWIFI
-        if (mImsPhone != null && (mImsPhone.getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN)) {
-            Rlog.d(LOG_TAG, "useSsOverIms: return true when in VoWIFI ");
+        if (mImsPhone != null && supportsSsOverUt() &&
+             (mImsPhone.getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN
+          || mImsPhone.getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_LTE
+          || mImsPhone.getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_NR)
+        ) {
+            Rlog.d(LOG_TAG, "useSsOverIms: return true when in VoWIFI && VoLTE,regTech = " + mImsPhone.getImsRegistrationTech());
             return true;
         }
         //[BUG]-Modify-End by shaopan.tang
@@ -2576,6 +2581,19 @@ public class GsmCdmaPhone extends Phone {
         }
         return false;
     }
+
+    public boolean supportsSsOverUt() {
+        CarrierConfigManager configManager = (CarrierConfigManager)
+                getContext().getSystemService(Context.CARRIER_CONFIG_SERVICE);
+        PersistableBundle b = configManager.getConfigForSubId(getSubId());
+        if (b != null) {
+            return b.getBoolean(
+                    CarrierConfigManager.KEY_CARRIER_SUPPORTS_SS_OVER_UT_BOOL, false);
+        } else {
+            return false;
+        }
+    }
+    //[BUG]-Modify-End by renjie.zhang FP5V-949
 
     @Override
     public void getCallForwardingOption(int commandInterfaceCFReason, Message onComplete) {
