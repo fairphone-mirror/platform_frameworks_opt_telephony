@@ -318,6 +318,12 @@ public class GsmCdmaPhone extends Phone {
     // N1 mode, this value will be initialized before any attempt to set the value in the modem.
     private Boolean mModemN1Mode = null;
 
+    //[FEATURE]-Add- Begin by shaopan.tang 2025-08-12 FPS-3324 Broadcast country code information
+    private String mLastMcc = "";
+    // NA carrier MCC group
+    private static final ArrayList<String> NA_MCC = new ArrayList<String>(Arrays.asList("310", "311","312","313", "314", "315", "316", "302"));
+    //[FEATURE]-Add-End by shaopan.tang
+
     // Constructors
 
     public GsmCdmaPhone(Context context, CommandsInterface ci, PhoneNotifier notifier, int phoneId,
@@ -3526,6 +3532,38 @@ public class GsmCdmaPhone extends Phone {
                 RegistrationFailedEvent rfe = (RegistrationFailedEvent) ar.result;
                 mNotifier.notifyRegistrationFailed(this, rfe.cellIdentity, rfe.chosenPlmn,
                         rfe.domain, rfe.causeCode, rfe.additionalCauseCode);
+
+                //[FEATURE]-Add-Begin by shaopan.tang 2025-08-12 FPS-3324 Broadcast country code information from cellinfo
+                String mCurrentMcc;
+                if (rfe.cellIdentity == null){
+                    mCurrentMcc = "";
+                } else {
+                    mCurrentMcc = rfe.cellIdentity.getMccString();
+                }
+                logd("EVENT_REGISTRATION_FAILED: mCurrentMcc: " + mCurrentMcc + " mLastMcc: " + mLastMcc);
+                if (mLastMcc != null && !mLastMcc.equals(mCurrentMcc)){
+                    logd("EVENT_REGISTRATION_FAILED: Broadcast country code changed event mCurrentMcc: " + mCurrentMcc + " mLastMcc: " + mLastMcc);
+                    mLastMcc = mCurrentMcc;
+
+                    String networkCountry;
+                    if (mCurrentMcc != null && NA_MCC.contains(mCurrentMcc)){
+                        networkCountry = "US";
+                    } else if (mCurrentMcc != null && mCurrentMcc.equals("")){
+                        networkCountry = "OTHERS";
+                    } else {
+                        networkCountry = "EU";
+                    }
+
+                    SystemProperties.set("persist.radio.network_countrycode", networkCountry);
+                    logd("EVENT_REGISTRATION_FAILED: read property : " + SystemProperties.get("persist.radio.network_countrycode", ""));
+                    logd("EVENT_REGISTRATION_FAILED: mLastMcc= " + mLastMcc + " for phoneid " + getPhoneId());
+
+                    Intent intent = new Intent("android.intent.action.NETWORK_COUNTRYCODE_UPDATED");
+                    intent.putExtra("countrycode", networkCountry);
+                    SubscriptionManager.putPhoneIdAndSubIdExtra(intent, getPhoneId());
+                    mContext.sendStickyBroadcastAsUser(intent, UserHandle.ALL);
+                }
+                //[FEATURE]-Add-End by shaopan.tang
                 break;
 
             case EVENT_BARRING_INFO_CHANGED:
