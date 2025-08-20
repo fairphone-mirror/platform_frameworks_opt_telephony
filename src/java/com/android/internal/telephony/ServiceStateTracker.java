@@ -135,6 +135,7 @@ import java.io.PrintWriter;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -378,6 +379,12 @@ public class ServiceStateTracker extends Handler {
 
     @NonNull
     private final FeatureFlags mFeatureFlags;
+
+    //[FEATURE]-Add- Begin by shaopan.tang 2025-08-12 FPSW-87 Broadcast country code information
+    private String mLastMcc = "";
+    // NA carrier MCC group
+    private static final ArrayList<String> NA_MCC = new ArrayList<String>(Arrays.asList("310", "311","312","313", "314", "315", "316", "302"));
+    //[FEATURE]-Add-End by shaopan.tang
 
     private class SstSubscriptionsChangedListener extends OnSubscriptionsChangedListener {
 
@@ -6052,7 +6059,42 @@ public class ServiceStateTracker extends Handler {
         if (cellInfos == null || cellInfos.isEmpty()) {
             return;
         }
+
+        //[FEATURE]-Add-Begin by shaopan.tang 2025-08-12 FPSW-87 Broadcast country code information from cellinfo
+        String mCurrentMcc;
+        boolean isMCCUpdated = false;
         for (CellInfo cellInfo : cellInfos) {
+            if (cellInfo.getCellIdentity() == null){
+                mCurrentMcc = "";
+            } else {
+                mCurrentMcc = cellInfo.getCellIdentity().getMccString();
+            }
+            log("updateOperatorNameForCellInfo: mCurrentMcc: " + mCurrentMcc + " mLastMcc: " + mLastMcc + " isMCCUpdated: " + isMCCUpdated);
+            if (mLastMcc != null && !mLastMcc.equals(mCurrentMcc) && !isMCCUpdated){
+                log("updateOperatorNameForCellInfo: Broadcast country code changed event mCurrentMcc: " + mCurrentMcc + " mLastMcc: " + mLastMcc);
+                mLastMcc = mCurrentMcc;
+                isMCCUpdated = true;
+
+                String networkCountry;
+                if (mCurrentMcc != null && NA_MCC.contains(mCurrentMcc)){
+                    networkCountry = "US";
+                } else if (mCurrentMcc != null && mCurrentMcc.equals("")){
+                    networkCountry = "OTHERS";
+                } else {
+                    networkCountry = "EU";
+                }
+
+                SystemProperties.set("persist.radio.network_countrycode", networkCountry);
+                log("updateOperatorNameForCellInfo: read property : " + SystemProperties.get("persist.radio.network_countrycode", ""));
+                log("updateOperatorNameForCellInfo: mLastMcc= " + mLastMcc + " for phoneid " + mPhone.getPhoneId());
+
+                Intent intent = new Intent("android.intent.action.NETWORK_COUNTRYCODE_UPDATED");
+                intent.putExtra("countrycode", networkCountry);
+                SubscriptionManager.putPhoneIdAndSubIdExtra(intent, mPhone.getPhoneId());
+                mPhone.getContext().sendStickyBroadcastAsUser(intent, UserHandle.ALL);
+            }
+        //[FEATURE]-Add-End by shaopan.tang
+
             if (cellInfo.isRegistered()) {
                 updateOperatorNameForCellIdentity(cellInfo.getCellIdentity());
             }
