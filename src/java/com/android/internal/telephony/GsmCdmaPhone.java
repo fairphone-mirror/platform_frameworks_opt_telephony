@@ -3534,25 +3534,19 @@ public class GsmCdmaPhone extends Phone {
                         rfe.domain, rfe.causeCode, rfe.additionalCauseCode);
 
                 //[FEATURE]-Add-Begin by shaopan.tang 2025-08-12 FPS-3324 Broadcast country code information from cellinfo
-                String mCurrentMcc;
-                if (rfe.cellIdentity == null){
-                    mCurrentMcc = "";
-                } else {
-                    mCurrentMcc = rfe.cellIdentity.getMccString();
-                }
+                if (rfe.cellIdentity == null) break;
+
+                String mCurrentMcc = rfe.cellIdentity.getMccString();
                 logd("EVENT_REGISTRATION_FAILED: mCurrentMcc: " + mCurrentMcc + " mLastMcc: " + mLastMcc);
-                if (mLastMcc != null && !mLastMcc.equals(mCurrentMcc)){
-                    logd("EVENT_REGISTRATION_FAILED: Broadcast country code changed event mCurrentMcc: " + mCurrentMcc + " mLastMcc: " + mLastMcc);
+                if (TextUtils.isEmpty(mCurrentMcc)) {
+                    break;
+                }
+
+                if (!TextUtils.equals(mLastMcc, mCurrentMcc)) {
+                    logd("EVENT_REGISTRATION_FAILED: Broadcasting country code change mCurrentMcc: " + mCurrentMcc + " mLastMcc: " + mLastMcc);
                     mLastMcc = mCurrentMcc;
 
-                    String networkCountry;
-                    if (mCurrentMcc != null && NA_MCC.contains(mCurrentMcc)){
-                        networkCountry = "US";
-                    } else if (mCurrentMcc != null && mCurrentMcc.equals("")){
-                        networkCountry = "OTHERS";
-                    } else {
-                        networkCountry = "EU";
-                    }
+                    String networkCountry = NA_MCC.contains(mCurrentMcc) ? "US" : "EU";
 
                     SystemProperties.set("persist.radio.network_countrycode", networkCountry);
                     logd("EVENT_REGISTRATION_FAILED: read property : " + SystemProperties.get("persist.radio.network_countrycode", ""));
