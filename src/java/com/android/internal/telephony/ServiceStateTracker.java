@@ -5825,6 +5825,8 @@ public class ServiceStateTracker extends Handler {
         //[FEATURE]-Add-Begin by shaopan.tang 2025-08-12 FPS-3324 Broadcast country code information from cellinfo
         String mCurrentMcc;
         boolean isMCCUpdatedThisPass = false;
+        // NA carrier MCC group
+        ArrayList<String> NA_MCC = new ArrayList<String>(Arrays.asList("310", "311","312","313", "314", "315", "316", "302"));
         for (CellInfo cellInfo : cellInfos) {
              mCurrentMcc = (cellInfo.getCellIdentity() != null)
                     ? cellInfo.getCellIdentity().getMccString()
