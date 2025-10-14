@@ -36,8 +36,14 @@ import android.telephony.CellIdentity;
 import android.telephony.CellIdentityLte;
 import android.telephony.CellIdentityNr;
 import android.telephony.CellInfo;
+import android.telephony.CellSignalStrength;
+import android.telephony.CellSignalStrengthCdma;
+import android.telephony.CellSignalStrengthGsm;
 import android.telephony.CellSignalStrengthLte;
 import android.telephony.CellSignalStrengthNr;
+import android.telephony.CellSignalStrengthTdscdma;
+import android.telephony.CellSignalStrengthWcdma;
+import android.telephony.CellInfoNr;
 import android.telephony.ServiceState;
 import android.telephony.SignalStrength;
 import android.telephony.SignalStrengthUpdateRequest;
@@ -73,7 +79,7 @@ import java.util.regex.PatternSyntaxException;
  * SignalStrengthController handles signal polling request and unsolicited signal strength update.
  */
 public class SignalStrengthController extends Handler {
-    private static final boolean DBG = false; /* STOPSHIP if true */
+    private static final boolean DBG = true; /* STOPSHIP if true */
     private static final String TAG = "SSCtr";
 
     private static final long SIGNAL_STRENGTH_REFRESH_THRESHOLD_IN_MS =
@@ -105,6 +111,7 @@ public class SignalStrengthController extends Handler {
     private static final int EVENT_SIGNAL_STRENGTH_UPDATE                   = 8;
     public static final int EVENT_POLL_SIGNAL_STRENGTH_DONE                = 9;
     private static final int EVENT_SERVICE_STATE_CHANGED                    = 10;
+    private static final int EVENT_RESPONSE_CELL_INFO                    = 11;
 
     @NonNull
     private final Phone mPhone;
@@ -288,6 +295,30 @@ public class SignalStrengthController extends Handler {
                 break;
             }
 
+            //Modify begin by renjie.zhang FPSW-369 2025/10/14
+            case EVENT_RESPONSE_CELL_INFO: {
+                ar = (AsyncResult) msg.obj;
+                if (ar == null || ar.exception != null) {
+                    loge("Process cell info error.");
+                    return;
+                }
+                List<CellInfo> cellInfoList = (List<CellInfo>) ar.result;
+                if (DBG) log("EVENT_RESPONSE_CELL_INFO cellInfoList = " + cellInfoList);
+                for (CellInfo cellInfo : cellInfoList) {
+                    if (cellInfo.isRegistered() && cellInfo instanceof CellInfoNr){
+                        CellSignalStrengthNr cellSignalStrengthNr = (CellSignalStrengthNr) cellInfo.getCellSignalStrength();
+                        if (cellSignalStrengthNr.isValid()) {
+                            updateSignalStrength(new SignalStrength(new CellSignalStrengthCdma(), new CellSignalStrengthGsm(),
+                                    new CellSignalStrengthWcdma(), new CellSignalStrengthTdscdma(),
+                                    new CellSignalStrengthLte(), cellSignalStrengthNr));
+                        }
+                        break;
+                    }
+                }
+                break;
+            }
+            //Modify end by renjie.zhang FPSW-369 2025/10/14
+
             default:
                 log("Unhandled message with number: " + msg.what);
                 break;
@@ -320,10 +351,21 @@ public class SignalStrengthController extends Handler {
         SignalStrength signalStrength;
         if ((ar.exception == null) && (ar.result != null)) {
             signalStrength = (SignalStrength) ar.result;
+            if (DBG) log("Phone[" + mPhone.getPhoneId() + "] onSignalStrengthResult signalStrength = " + signalStrength);
         } else {
             loge("onSignalStrengthResult() Exception from RIL : " + ar.exception);
             signalStrength = new SignalStrength();
         }
+
+        //Modify begin by renjie.zhang FPSW-369 2025/10/14
+        if (mPhone.getServiceState().getState() == ServiceState.STATE_IN_SERVICE
+                && signalStrength.getLevel() == CellSignalStrength.SIGNAL_STRENGTH_NONE_OR_UNKNOWN
+                && signalStrength.getCellSignalStrengths(CellSignalStrengthNr.class) == null){
+            loge("onSignalStrengthResult:Only NR signal strength will be wrong.If it happens,re-poll it from cell info.");
+            mPhone.requestCellInfoUpdate(null, obtainMessage(EVENT_RESPONSE_CELL_INFO));
+        }
+        //Modify end by renjie.zhang FPSW-369 2025/10/14
+
         updateSignalStrength(signalStrength);
     }
 

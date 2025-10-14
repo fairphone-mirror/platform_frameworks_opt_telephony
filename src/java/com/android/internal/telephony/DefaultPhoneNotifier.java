@@ -57,7 +57,7 @@ import java.util.Set;
 public class DefaultPhoneNotifier implements PhoneNotifier {
 
     private static final String LOG_TAG = "DefaultPhoneNotifier";
-    private static final boolean DBG = false; // STOPSHIP if true
+    private static final boolean DBG = true; // STOPSHIP if true
 
     private TelephonyRegistryManager mTelephonyRegistryMgr;
 
