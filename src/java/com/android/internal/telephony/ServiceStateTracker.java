@@ -5528,6 +5528,13 @@ public class ServiceStateTracker extends Handler {
                 log("pollStateDone: mNewSS = " + mNewSS);
                 log("pollStateDone: reset iwlan RAT value");
                 resetIwlanRatVal = true;
+            } else if (mPhone.isImsRegistered()
+                    && mPhone.getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN) {
+                // Fallback for A14+ regression: If IMS is registered over IWLAN (VoWiFi enabled),
+                // force the IWLAN handling (airplane mode only)
+                log("processIwlanRegistrationInfo: IMS registered over IWLAN - forcing IWLAN state (PhoneId="
+                        + mPhone.getPhoneId() + ")");
+                resetIwlanRatVal = true;
             }
             // operator info should be kept in SS
             String operator = mNewSS.getOperatorAlphaLong();
