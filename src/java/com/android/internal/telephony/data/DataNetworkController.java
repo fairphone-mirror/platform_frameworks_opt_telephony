@@ -1742,7 +1742,7 @@ public class DataNetworkController extends Handler {
             transport = AccessNetworkConstants.TRANSPORT_TYPE_WLAN;
         }
         log("transport is =" + transport + "!serviceStateAllowsPSAttach(mServiceState, transport) is :" + !serviceStateAllowsPSAttach(mServiceState, transport));
-        if (!serviceStateAllowsPSAttach(mServiceState, transport) && !isImsRegTechIWlan) {
+        if (networkRequest.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && !serviceStateAllowsPSAttach(mServiceState, transport)) {//[BUG]-Modify by shaopan.tang 2025-12-11 FPSW-365 CallForward over wifi failed
             evaluation.addDataDisallowedReason(DataDisallowedReason.NOT_IN_SERVICE);
         }
         //[BUG]-Modify-End by shaopan.tang
