@@ -6060,29 +6060,28 @@ public class ServiceStateTracker extends Handler {
             return;
         }
 
-        //[FEATURE]-Add-Begin by shaopan.tang 2025-08-12 FPSW-87 Broadcast country code information from cellinfo
+        //[FEATURE]-Add-Begin by shaopan.tang 2025-08-12 FPS-3324 Broadcast country code information from cellinfo
         String mCurrentMcc;
-        boolean isMCCUpdated = false;
+        boolean isMCCUpdatedThisPass = false;
+        // NA carrier MCC group
+        ArrayList<String> NA_MCC = new ArrayList<String>(Arrays.asList("310", "311","312","313", "314", "315", "316", "302"));
         for (CellInfo cellInfo : cellInfos) {
-            if (cellInfo.getCellIdentity() == null){
-                mCurrentMcc = "";
-            } else {
-                mCurrentMcc = cellInfo.getCellIdentity().getMccString();
-            }
-            log("updateOperatorNameForCellInfo: mCurrentMcc: " + mCurrentMcc + " mLastMcc: " + mLastMcc + " isMCCUpdated: " + isMCCUpdated);
-            if (mLastMcc != null && !mLastMcc.equals(mCurrentMcc) && !isMCCUpdated){
-                log("updateOperatorNameForCellInfo: Broadcast country code changed event mCurrentMcc: " + mCurrentMcc + " mLastMcc: " + mLastMcc);
-                mLastMcc = mCurrentMcc;
-                isMCCUpdated = true;
+             mCurrentMcc = (cellInfo.getCellIdentity() != null)
+                    ? cellInfo.getCellIdentity().getMccString()
+                    : null;
 
-                String networkCountry;
-                if (mCurrentMcc != null && NA_MCC.contains(mCurrentMcc)){
-                    networkCountry = "US";
-                } else if (mCurrentMcc != null && mCurrentMcc.equals("")){
-                    networkCountry = "OTHERS";
-                } else {
-                    networkCountry = "EU";
-                }
+            if (TextUtils.isEmpty(mCurrentMcc)) {
+                log("updateOperatorNameForCellInfo: MCC unknown; skipping (mCurrentMcc=" + mCurrentMcc + ")");
+                continue;
+            }
+            log("updateOperatorNameForCellInfo: mCurrentMcc: " + mCurrentMcc + " mLastMcc: " + mLastMcc + " isMCCUpdatedThisPass: " + isMCCUpdatedThisPass);
+            // Only react once per pass
+            if (!TextUtils.equals(mLastMcc, mCurrentMcc) && !isMCCUpdatedThisPass) {
+                log("updateOperatorNameForCellInfo: Broadcasting country code change mCurrentMcc: " + mCurrentMcc + " mLastMcc: " + mLastMcc);
+                mLastMcc = mCurrentMcc;
+                isMCCUpdatedThisPass = true;
+
+                String networkCountry = NA_MCC.contains(mCurrentMcc) ? "US" : "EU";
 
                 SystemProperties.set("persist.radio.network_countrycode", networkCountry);
                 log("updateOperatorNameForCellInfo: read property : " + SystemProperties.get("persist.radio.network_countrycode", ""));
