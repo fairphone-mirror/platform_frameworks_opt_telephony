@@ -101,6 +101,10 @@ public class SIMRecords extends IccRecords {
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     UsimServiceTable mUsimServiceTable;
 
+    //[BUG]-Modify begin by shaopan.tang 2025-07-085 FP5V-1054 Support Multi IMSI switch for 1_1
+    private final String m1und1Operator = "26223";
+    //[BUG]-Modify end by shaopan.tang
+
     @Override
     public String toString() {
         return "SimRecords: " + super.toString()
@@ -639,6 +643,14 @@ public class SIMRecords extends IccRecords {
             log("getSIMOperatorNumeric: bad mncLength");
             return null;
         }
+
+        //[BUG]-Modify begin by shaopan.tang 2025-07-085 FP5V-1054 Support Multi IMSI switch for 1_1
+        // If iccid start with 894936, we will treat it as 1_1 sim card, so operator should be 26223
+        if (mFullIccId.startsWith("894936")){
+            log("getSIMOperatorNumeric: return 26223 for 1und1 operator");
+            return m1und1Operator;
+        }
+        //[BUG]-Modify end by shaopan.tang
 
         // Length = length of MCC + length of MNC
         // length of mcc = 3 (TS 23.003 Section 2.2)
@@ -1626,6 +1638,13 @@ public class SIMRecords extends IccRecords {
 // QTI_END: 2020-01-06: Telephony: Split uicc records loading in two groups.
 
         String operator = getOperatorNumeric();
+        //[BUG]-Modify begin by shaopan.tang 2025-07-085 FP5V-1054 Support Multi IMSI switch for 1_1
+        // If iccid start with 894936, we will treat it as 1_1 sim card, so operator should be 26223
+        if (mFullIccId.startsWith("894936")){
+            operator = "26223";
+        }
+        //[BUG]-Modify end by shaopan.tang
+
         if (!TextUtils.isEmpty(operator)) {
 // QTI_BEGIN: 2020-01-06: Telephony: Split uicc records loading in two groups.
             log("onAllEssentialRecordsLoaded set 'gsm.sim.operator.numeric' to operator='" +
@@ -1644,9 +1663,15 @@ public class SIMRecords extends IccRecords {
         if (!TextUtils.isEmpty(imsi) && imsi.length() >= 3) {
 // QTI_BEGIN: 2020-01-06: Telephony: Split uicc records loading in two groups.
             log("onEssentialAllRecordsLoaded set mcc imsi" + (VDBG ? ("=" + imsi) : ""));
-// QTI_END: 2020-01-06: Telephony: Split uicc records loading in two groups.
-            mTelephonyManager.setSimCountryIsoForPhone(
+            //[BUG]-Modify begin by shaopan.tang 2025-07-05 FP5V-1054 Support Multi IMSI switch for 1_1
+            if (mFullIccId.startsWith("894936")){
+                mTelephonyManager.setSimCountryIsoForPhone(
+                    mParentApp.getPhoneId(), MccTable.countryCodeForMcc("262"));
+            } else {
+                mTelephonyManager.setSimCountryIsoForPhone(
                     mParentApp.getPhoneId(), MccTable.countryCodeForMcc(imsi.substring(0, 3)));
+            }
+            //[BUG]-Modify end by shaopan.tang
         } else {
 // QTI_BEGIN: 2020-01-06: Telephony: Split uicc records loading in two groups.
             log("onEssentialAllRecordsLoaded empty imsi skipping setting mcc");
