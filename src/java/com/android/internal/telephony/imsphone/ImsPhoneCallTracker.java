@@ -6470,6 +6470,7 @@ public class ImsPhoneCallTracker extends CallTracker implements ImsPullCall {
 
     private void resetImsCapabilities() {
         log("Resetting Capabilities...");
+        Log.i(LOG_TAG, "resetImsCapabilities...");
 // QTI_BEGIN: 2018-03-06: Telephony: IMS-VT: Notify capability change to clients when reset
         boolean tmpIsVideoCallEnabled = isVideoCallEnabled();
 

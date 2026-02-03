@@ -162,6 +162,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import android.telephony.ims.stub.ImsRegistrationImplBase;
 
 /**
  * {@hide}
@@ -2628,12 +2629,33 @@ public class GsmCdmaPhone extends Phone {
         }
     }
 
+    public boolean supportSsOverIwlan() {
+        CarrierConfigManager configManager = (CarrierConfigManager)
+                getContext().getSystemService(Context.CARRIER_CONFIG_SERVICE);
+        PersistableBundle b = configManager.getConfigForSubId(getSubId());
+        if (b != null) {
+            return b.getBoolean(
+                    "carrier_supports_ut_over_iwlan_bool", false);
+        } else {
+            return false;
+        }
+    }
+
     @Override
     public boolean useSsOverIms(Message onComplete) {
         boolean isUtEnabled = isUtEnabled();
+        boolean supportUtOverIwlan = supportSsOverIwlan();
 
         Rlog.d(LOG_TAG, "useSsOverIms: isUtEnabled()= " + isUtEnabled +
-                " isCsRetry(onComplete))= " + isCsRetry(onComplete));
+                " isCsRetry(onComplete))= " + isCsRetry(onComplete)
+                + " supportUtOverIwlan= " + supportUtOverIwlan);
+
+        //[BUG]-Modify-Begin by renjie.zhang FPSW-761
+        if (mImsPhone != null && (mImsPhone.getImsRegistrationTech() == ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN) && supportUtOverIwlan) {
+            Rlog.d(LOG_TAG, "useSsOverIms: return true when in VoWIFI ");
+            return true;
+        }
+        //[BUG]-Modify-End by renjie.zhang FPSW-761
 
         //[BUG]-Modify-Begin by shaopan.tang FPS-1444 Callbarring should not via ims when in 2G
         int calcVrat = getCsCallRadioTech();
