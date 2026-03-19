@@ -444,7 +444,7 @@ public class DeviceStateMonitor extends Handler {
      */
     private boolean shouldEnableNrTrackingIndications() {
         int trackingMode = Settings.Global.getInt(mPhone.getContext().getContentResolver(),
-                Settings.Global.NR_NSA_TRACKING_SCREEN_OFF_MODE, NR_NSA_TRACKING_INDICATIONS_OFF);
+                Settings.Global.NR_NSA_TRACKING_SCREEN_OFF_MODE, NR_NSA_TRACKING_INDICATIONS_ALWAYS_ON);//NR_NSA_TRACKING_INDICATIONS_OFF //[BUG]-Modify by shaopan.tang 2026-03-12 FPSW-955 Show 5GUC icon for TMO US
         switch (trackingMode) {
             case NR_NSA_TRACKING_INDICATIONS_ALWAYS_ON:
                 return true;

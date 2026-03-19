@@ -620,6 +620,8 @@ public class NetworkTypeController extends StateMachine {
                 && mServiceState.getNrState() != NetworkRegistrationInfo.NR_STATE_NONE;
         boolean nrSa = dataNetworkType == TelephonyManager.NETWORK_TYPE_NR;
 
+        log("getCurrentOverrideNetworkType dataNetworkType: " + dataNetworkType + " mIsPhysicalChannelConfigOn: " + mIsPhysicalChannelConfigOn);
+        log("getCurrentOverrideNetworkType nrNsa: " + nrNsa + " nrSa: " + nrSa);
         // NR display is not accurate when physical channel config notifications are off
         if (mIsPhysicalChannelConfigOn && (nrNsa || nrSa)) {
             // Process NR display network type
@@ -632,6 +634,7 @@ public class NetworkTypeController extends StateMachine {
             // Process LTE display network type
             displayNetworkType = getLteDisplayType();
         }
+        log("getCurrentOverrideNetworkType displayNetworkType: " + displayNetworkType);
         return displayNetworkType;
     }
 
@@ -643,11 +646,13 @@ public class NetworkTypeController extends StateMachine {
         }
         // Icon display keys in order of priority
         List<String> keys = new ArrayList<>();
+        log("getNrDisplayType isNrSa: " + isNrSa + " isNrAdvanced() " + isNrAdvanced());
         if (isNrSa) {
             if (isNrAdvanced()) {
                 keys.add(STATE_CONNECTED_NR_ADVANCED);
             }
         } else {
+            log("getNrDisplayType getNrState: " + mServiceState.getNrState());
             switch (mServiceState.getNrState()) {
                 case NetworkRegistrationInfo.NR_STATE_CONNECTED:
                     if (isNrAdvanced()) {
@@ -665,6 +670,7 @@ public class NetworkTypeController extends StateMachine {
             }
         }
 
+        log("getNrDisplayType keys: " + keys);
         for (String key : keys) {
             OverrideTimerRule rule = mOverrideTimerRules.get(key);
             if (rule != null && rule.mOverrideType
